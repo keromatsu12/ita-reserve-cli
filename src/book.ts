@@ -50,6 +50,14 @@ export function planApplications(wishes: Wish[], cfg: FacilityConfig, today: str
   return [...plans.values()].sort((a, b) => a.start.localeCompare(b.start) || a.room.localeCompare(b.room, 'ja'));
 }
 
+/**
+ * --at で、開始の何分前にログインするか。無操作でいても切れないと確かめた分数より、ログインの前倒しが長くならないようにする。
+ * cli.ts は、この時刻が動かしてよい時間（runWindow）に入るかを、ブラウザを開く前に確かめる。
+ */
+export function loginLeadMinutes(site: SiteConfig): number {
+  return Math.min(site.at.loginLeadMinutes, site.at.sessionSafeMinutes - 1);
+}
+
 const slotKey = (w: { room: string; date: string; start: string; end: string }) => `${w.room}|${w.date}|${w.start}-${w.end}`;
 
 export interface BookOptions {
@@ -249,8 +257,7 @@ export async function runBook(plans: ApplicationPlan[], site: SiteConfig, opts: 
   if (opts.at) {
     targetMs = epochInZone(opts.today, opts.at, tz);
     if (targetMs <= Date.now()) throw new Error(`指定時刻 ${opts.at} は、すでに過ぎています（今日は ${opts.today}）`);
-    // 時刻より長く無操作でいても切れないと確かめた分数より、ログインの前倒しが長くならないようにする
-    const leadMin = Math.min(site.at.loginLeadMinutes, site.at.sessionSafeMinutes - 1);
+    const leadMin = loginLeadMinutes(site);
     log(`開始時刻 ${opts.at}。その ${leadMin} 分前にログインします。それまで、サイトには何もしません。`);
     await sleepUntil(targetMs - leadMin * 60_000);
   }
