@@ -234,8 +234,9 @@ describe('CLI の引数（ブラウザを開く前に止まるもの）', () => 
     expect(r.stderr).toContain('すでに過ぎています');
   });
 
-  it('入場者数が無ければ、ブラウザを開かずにエラー（--submit があっても）', () => {
-    const r = run('book', sample, '--manual-login', '--submit');
+  it('入場者数が正しくなければ、ブラウザを開かずにエラー（--submit があっても）', () => {
+    // 手元の config/site.yaml に入場者数が書いてあっても通り抜けないよう、正しくない値を渡す
+    const r = run('book', sample, '--attendees', '0', '--manual-login', '--submit');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('入場者数');
   });

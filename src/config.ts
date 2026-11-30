@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import type { RunWindow } from './runWindow.ts';
 import { norm } from './util.ts';
 
 export interface Slot { name: string; start: string; end: string }
@@ -35,6 +36,8 @@ export interface SiteConfig {
   at: { loginLeadMinutes: number; sessionSafeMinutes: number };
   /** 区が変えることのある予約のルール */
   rules: { provisionalPaymentBusinessDays: number };
+  /** このツールを動かしてよい時間。外ならサイトにつながない */
+  runWindow: RunWindow;
 }
 
 export const fromRoot =(rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
@@ -93,7 +96,26 @@ export function loadSiteConfig(file = fromRoot('config/site.yaml')): SiteConfig 
       sessionSafeMinutes: Number((raw.at as Record<string, unknown> | undefined)?.sessionSafeMinutes ?? 11),
     },
     rules: { provisionalPaymentBusinessDays: Number((raw.rules as Record<string, unknown> | undefined)?.provisionalPaymentBusinessDays ?? 5) },
+    runWindow: parseRunWindow(raw.runWindow),
   };
+}
+
+/** runWindow を確かめて形にする。書いていない項目は、いちばん狭い決まり（平日の 09:00〜24:00）にする。 */
+export function parseRunWindow(raw: unknown): RunWindow {
+  const w = (raw ?? {}) as Record<string, unknown>;
+  const time = (v: unknown, fallback: string, what: string) => {
+    const t = v == null ? fallback : String(v).trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(t)) throw new Error(`設定が正しくありません: runWindow.${what} は HH:MM（00:00〜24:00）で書いてください`);
+    return t;
+  };
+  const start = time(w.start, '09:00', 'start');
+  const end = time(w.end, '24:00', 'end');
+  if (start >= end) throw new Error('設定が正しくありません: runWindow.start は end より前にしてください');
+  const extra = w.extraHolidays ?? [];
+  if (!Array.isArray(extra) || !extra.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)))) {
+    throw new Error('設定が正しくありません: runWindow.extraHolidays は YYYY-MM-DD の一覧で書いてください');
+  }
+  return { start, end, weekdaysOnly: w.weekdaysOnly !== false, extraHolidays: extra.map(String) };
 }
 
 export function findFacility(cfg: FacilityConfig, name: string): Facility | undefined {
