@@ -1,0 +1,401 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja"><head>
+
+
+
+<!-- HTTPヘッダ制御 -->
+<meta http-equiv="Content-Type" content="text/html; charset=shift_jis">
+<meta http-equiv="Content-Script-Type" content="text/javascript">
+<meta http-equiv="Content-Style-Type" content="text/css">
+<!-- キャッシュ対策(2行) -->
+<meta http-equiv="Expire" content="0">
+<meta http-equiv="Pragma" content="no-cache">
+<!-- ページの説明とキーワード -->
+<meta name="description" content="板橋区公共施設予約システム ITA-リザーブ">
+<meta name="keywords" content="公共,施設予約">
+<!-- タイトル -->
+<title>板橋区公共施設予約システム ITA-リザーブ（申込内容入力）</title>
+
+
+
+
+
+<!-- CSS、IMGのデフォルトパスの設定 -->
+
+<!-- 共通スタイルシート -->
+<link rel="stylesheet" type="text/css" href="/eshisetsu/css/std/common.css?var=20200709">
+<link rel="SHORTCUT ICON" href="/eshisetsu/img/std/icon/favicon.ico">
+
+<!-- Google Tag Manager -->
+<script type="text/javascript" async="" src="https://www.googletagmanager.com/gtag/js?id=G-FD0500G5ZQ&amp;cx=c&amp;_slc=1"></script><script type="text/javascript" async="" src="https://www.google-analytics.com/analytics.js"></script><script type="text/javascript" async="" src="https://www.googletagmanager.com/gtag/js?id=G-PNVJC325J2&amp;cx=c&amp;gtm=4e6bh1"></script><script async="" src="https://www.googletagmanager.com/gtm.js?id=GTM-W989BTH"></script><script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-W989BTH');</script>
+<!-- End Google Tag Manager -->
+<!-- 共通スクリプト -->
+<script type="text/javascript" src="/eshisetsu/js/CommonFunctions.js?var=20200709"></script>
+<script type="text/javascript" src="/eshisetsu/js/jquery.js?var=20200709"></script>
+<script type="text/javascript" src="/eshisetsu/js/jquery-ui-personalized.js?var=20200709"></script>
+<script type="text/javascript" src="/eshisetsu/js/meca.js?var=20200709"></script>
+<!--[if IE 6]>
+	<script type="text/javascript" src="/eshisetsu/js/DD_belatedPNG-min.js"></script>
+	<script type="text/javascript">
+		DD_belatedPNG.fix('.pngbg');
+	</script>
+<![endif]-->
+<!-- キーボードの制御 -->
+<script type="text/javascript" src="/eshisetsu/js/checkHistoryBack.js"></script>
+
+<!-- 共通変数の設定 -->
+
+
+
+
+<script type="text/javascript">
+
+  var C_RYMK_GEN_VALUE     = '0';
+  var C_RYMK_GEN_NOT_VALUE = '99';
+  var INIT_RYMK_VALUE = '';
+  var C_READONLY_COLOR = '#ffffcc';
+	
+  /**
+   * 初期処理
+   */  
+  function init(){
+    var sObj = document.getElementById("formMain");
+    if (INIT_RYMK_VALUE != C_RYMK_GEN_VALUE && INIT_RYMK_VALUE != C_RYMK_GEN_NOT_VALUE) {
+  	    // 備考欄入力不可
+  	    sObj.txtGyojiName.value = "";
+  	    sObj.txtGyojiName.disabled = true;
+		sObj.txtGyojiName.style.backgroundColor = C_READONLY_COLOR;
+  	}
+  	else{
+  	    sObj.txtGyojiName.disabled = false;
+  	}
+  }
+  
+  function setInitImages() {
+  	/* 初期値設定 営利区分 */
+  	
+	
+  	/* 初期値設定 お気に入り */ 
+    
+    
+    
+		
+	
+	
+  }
+  
+  /**
+   * 行事内容コンボボックスチェンジイベント
+   */
+  function onChangeRiyoMokuteki(value,index) {
+    var sObj = document.getElementById("formMain");
+  	if (value == C_RYMK_GEN_VALUE || value == C_RYMK_GEN_NOT_VALUE) {
+  	// 「その他（減免対象）」または「その他（減免適用外）」が選択された場合、備考欄を入力可とする。
+  		sObj.txtGyojiName.disabled = false;
+  		sObj.txtGyojiName.focus();
+		sObj.txtGyojiName.style.backgroundColor = "";
+  	}
+  	else{
+  	    sObj.txtGyojiName.value = "";
+  		sObj.txtGyojiName.disabled = true;
+		sObj.txtGyojiName.style.backgroundColor = C_READONLY_COLOR;
+
+  	}
+  	sObj.txtRiyoMokutekiName.value = mokutekiLabels[index].name;
+
+  }
+  
+  
+	var mokutekiLabels = new Array(3);
+  
+	mokutekiLabels[0]=new Labels('選択してください');
+  
+	mokutekiLabels[1]=new Labels('ダンス');
+  
+	mokutekiLabels[2]=new Labels('その他(一覧に無い場合)');
+  
+  
+  function Labels(str) {
+	this.name = str;
+  }
+  
+</script>
+</head>
+<body onload="init();setInitImages();" onunload="ignoreTrue();">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W989BTH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+
+<div id="header">
+	
+	
+
+
+
+
+<form name="menu.Menu.Form" method="post" action="/eshisetsu/menu/MenuLookup.cgi" onsubmit="return false;" id="formMenuMain"><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="DUMMYTOKEN" style="">
+
+<input type="hidden" name="txtProcId" value="/menu/Menu" style="">
+<input type="hidden" name="txtFunctionCode" value="" id="txtFunctionCode" style="">
+
+<div id="sidecolumn">
+	<h1 class="logo"><img src="/eshisetsu/img/std/side/logo.png" alt="公共施設予約システム" title="公共施設予約システム" class="pngfix"></h1>
+	<div class="loginMessage">利用者番号：<br>00000<br></div>
+	<div id="gnavi">
+		<ul>
+			
+			
+			
+				
+					<li class="vis"><a href="#" onclick="isNextFuncCodeSet('Yoyaku')">空き照会・予約</a></li>
+				
+				
+				
+				
+					
+					
+						<li><a href="#" onclick="isNextFuncCodeSet('YoyakuQuery')">予約照会・取消</a></li>
+					
+				
+
+				
+				
+				
+					
+					
+						<li><a href="#" onclick="isNextFuncCodeSet('JissekiSyoukai')">利用実績照会</a></li>
+					
+				
+				
+			
+			
+			
+				
+					
+					
+					
+						<li><a href="#" onclick="isNextFuncCodeSet('Chusen')">抽選申込</a></li>
+					
+					
+					
+					
+						<li><a href="#" onclick="isNextFuncCodeSet('ChusenQuery')">抽選照会確定</a></li>
+					
+				
+			
+			
+			
+				
+					
+					
+						<li><a href="#" onclick="isNextFuncCodeSet('UserConfig')">利用者設定変更</a></li>
+					
+				
+			
+
+			
+			
+				
+				
+				
+					<li><a href="#" onclick="isNextFuncCodeSet('TodayInfo')">お知らせ</a></li>
+				
+			
+			
+
+			<li class="return">
+				<a href="#" onclick="isNextFuncCodeSet('MainMenu')">処理選択に戻る</a>
+			</li>
+			<li class="logout">
+				<a href="#" onclick="isNextFuncCodeSet('Logout')">ログアウト</a>
+			</li>
+		</ul>
+	</div>
+
+	
+	</div>
+</form>
+
+	<form name="yoyaku.ShinseiEntry.Form" method="post" action="/eshisetsu/yoyaku/ShinseiEntry.cgi" onsubmit="return false;" id="formMain"><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="DUMMYTOKEN" style="">
+	
+	<input type="hidden" name="action" value="" id="action" style="">
+	<input type="hidden" name="txtProcId" value="/yoyaku/ShinseiEntry" id="txtProcId" style="">
+	<input type="hidden" name="frNyujoSustEntryStyle" value="5" id="frNyujoSustEntryStyle" style=""> 
+	<input type="hidden" name="frNyujostEntryStyle" value="1" id="frNyujostEntryStyle" style=""> 
+	<input type="hidden" name="frEiristEntryStyle" value="1" id="frEiristEntryStyle" style="">  
+	<input type="hidden" name="txtFr_njosu_kagen" value="0" id="txtFr_njosu_kagen" style="">  
+	<input type="hidden" name="optEiriKubun" value="" id="optEiriKubun" style="">
+	
+	
+	<div id="errcolumn">
+		<noscript><p class="jserr">JavaScriptが無効になっているため使用できません。<br />ブラウザ設定でJavaScriptを有効にしてください。</p></noscript>
+		
+	</div>
+
+	<div id="hmaincolumn" class="pngbg">
+		<div id="reservation_flow" class="pngbg">
+			<ul>
+				<li>照会方法選択</li>
+				<li>施設選択</li>
+				<li>空き照会</li>
+				<li>予約選択</li>
+				<li class="flowon"><p><strong><span>申込入力</span></strong></p></li>
+				<li>料金確認</li>
+				<li>予約完了</li>
+			</ul>
+		</div>
+		<h2>申込内容入力
+			<span class="pager">
+				<a href="javascript:void(0)" onclick="javascript:isSubmitDataSet('Back');return false;"><img src="/eshisetsu/img/std/common/btn_return.png" width="122" height="37" alt="前に戻るボタン" title="前に戻るボタン" class="pngfix btn"></a>
+				<a href="javascript:void(0)" onclick="javascript:isSubmitDataSet('Enter');return false;"><img src="/eshisetsu/img/std/common/btn_next.png" width="122" height="37" alt="次に進むボタン" title="次に進むボタン" class="pngfix btn"></a>
+			</span>
+		</h2>
+	</div>
+		
+	<div id="mmaincolumn">	
+		<p>下記の予約対象時間帯をご確認の上、申込内容を入力してください。<br>
+		入力後、［次に進むボタン］を押してください。<br></p>
+
+		
+		<h3 class="title">地域センター</h3><div class="tablebox"><table border="0" cellspacing="1" cellpadding="0" summary="予約対象施設、時間帯、料金を確認するための表。"><tbody><tr>  <th scope="col">施設名</th>  <th scope="col">日付</th>  <th scope="col">区分（時間帯）</th></tr><tr><td rowspan="2">富士見地域センターレクホール（１２０名）</td><td rowspan="1">12月8日</td><td>13:00 ～ 17:00</td></tr><tr><td rowspan="1">12月22日</td><td>09:00 ～ 12:00</td></tr></tbody></table></div>
+
+		<h3>予約申込内容</h3>
+		<div class="tablebox">
+			<table border="0" cellspacing="1" cellpadding="0" summary="申込内容を入力するための表">
+				<tbody><tr>
+					<th>
+						行事名称<br><span class="notes">（全角２０文字）</span>
+					</th>
+					<td>
+						<select name="cmbRiyoMokuteki" onchange="onChangeRiyoMokuteki(this[this.selectedIndex].value,this.selectedIndex);" style="width:350px;font-size:100%;" class="text" id="cmbRiyoMokuteki"><option value="" selected="selected">選択してください</option>
+<option value="ダンス">ダンス</option>
+<option value="99">その他(一覧に無い場合)</option></select>
+						<input type="hidden" name="txtRiyoMokutekiName" value="" id="txtRiyoMokutekiName" style="">
+						<br>※「その他(一覧に無い場合)」選択時は、以下を入力してください。<br>
+						<label><input type="text" name="txtGyojiName" maxlength="20" size="42" value="" style="background-color: rgb(255, 255, 204);" class="text" id="txtGyojiName" disabled=""></label>
+					</td>
+				</tr>
+				<tr>
+					<th>
+						行事内容<br><span class="notes">（全角２０文字）</span>
+					</th>
+					<td>
+						<label><input type="text" name="txtGyojiNaiyo" maxlength="20" size="42" value="" style="" class="text" id="txtGyojiNaiyo"></label>
+					</td>
+				</tr>
+				<tr>
+					<th>
+						ジャンル<br>&nbsp;
+					</th>
+					<td>
+						<select name="cmbGenreSmall" style="width:350px;font-size:100%;" id="cmbGenreSmall"><option value="A00">---会議・集会・講演等（以下から小分類を選択してください）---</option>
+<option value="A02">会議・講演等（８１～２００人）</option>
+<option value="A10">パーティ・懇親会</option>
+<option value="A11">カラオケ</option>
+<option value="A13">控室</option>
+<option value="A14">その他</option>
+<option value="B00">---楽器演奏（以下から小分類を選択してください）---</option>
+<option value="B06">琴</option>
+<option value="C00">---芸術・文化・趣味・教養（以下から小分類を選択してください）---</option>
+<option value="C01">演劇</option>
+<option value="C02">読み合わせ・朗読</option>
+<option value="C03">舞踊（日舞・洋舞等）</option>
+<option value="C04" selected="selected">ダンス・バレエ等</option>
+<option value="C05">フラダンス</option>
+<option value="C06">太極拳</option>
+<option value="C07">ヨガ・健康体操等</option>
+<option value="C08">映画</option>
+<option value="C09">民謡・落語等</option>
+<option value="C10">歌唱</option>
+<option value="C11">カラオケ</option>
+<option value="C12">卓上ゲーム・囲碁・将棋</option>
+<option value="C13">美術・工芸</option>
+<option value="C14">書道・水墨画</option>
+<option value="C15">文芸</option>
+<option value="C16">手芸・和洋裁</option>
+<option value="C17">茶道</option>
+<option value="C18">華道・フラワーアレンジメント</option>
+<option value="C20">保育・リトミック</option>
+<option value="C24">控室</option>
+<option value="D00">---スポーツ（屋内）（以下から小分類を選択してください）---</option>
+<option value="D01">ダンス・バレエ等</option>
+<option value="D02">フラダンス</option>
+<option value="D13">太極拳</option>
+<option value="D14">ヨガ・健康体操等</option>
+<option value="D17">控室</option></select>
+						<br>
+					</td>
+				</tr>
+				
+				
+				
+				
+				<tr>
+					<th>
+						入場者数<br><span class="notes">（半角数字５文字）</span>
+					</th>
+					<td>
+						<label><input type="text" name="txtNyujoCount" maxlength="5" size="10" value="" style="text-align: right;" class="text" id="txtNyujoCount"></label>&nbsp;人
+						<br>
+						
+					</td>
+				</tr>
+				
+
+				
+
+				
+
+	</tbody></table>
+	</div>
+
+	
+	
+	
+	
+		<h3>お気に入り登録</h3>
+				<div id="list" class="pngbg">
+					<ul class="pngbg">	
+					<li class="clfix">
+						<div class="hlistdetail">
+						<p>
+							<strong>申込対象の施設群をお気に入り施設として登録できます。</strong><br>
+							<a href="#" onclick="chng_chkboxImage('checkFavorite','true','false','img_checkFavorite','/eshisetsu/img/std/');return false;">
+								<img id="img_checkFavorite" src="/eshisetsu/img/std/common/btn_check.png" width="42" height="42" alt="未選択" title="未選択">
+							</a>
+							<input type="hidden" name="checkFavorite" value="false" id="checkFavorite" style="">
+							<label for="checkFavorite" onclick="chng_chkboxImage('checkFavorite','true','false','img_checkFavorite','/eshisetsu/img/std/');">
+								&nbsp;お気に入り登録をする。
+							</label>
+						</p>
+						</div>
+						<div class="flistdetail"><p>&nbsp;</p></div>
+					</li>
+					</ul>
+				</div>
+	
+	
+
+	</div>
+	</form>
+
+	<div id="fmaincolumn">	
+		<div id="pagerbox">
+		  <span>
+			<a href="javascript:void(0)" onclick="javascript:isSubmitDataSet('Back');return false;"><img src="/eshisetsu/img/std/common/btn_return.png" width="122" height="37" alt="前に戻るボタン" title="前に戻るボタン" class="pngfix btn"></a>
+			<a href="javascript:void(0)" onclick="javascript:isSubmitDataSet('Enter');return false;"><img src="/eshisetsu/img/std/common/btn_next.png" width="122" height="37" alt="次に進むボタン" title="次に進むボタン" class="pngfix btn"></a>
+		  </span>
+		</div>
+		<div id="footer" class="pngbg"><address class="pngbg">&nbsp;</address></div>
+	</div>
+
+</div>
+
+
+<script type="text/javascript" id="" charset="">(function(){var b=function(c){return isNaN(c)||Infinity==c||0>c||3E5<c?0:c},a,d;(a=window.performance&&window.performance.timing)&&(d=window.dataLayer)&&0<b(a.loadEventStart-a.navigationStart)&&d.push({timing_navigation_start:a.navigationStart,timing_page_load:b(a.loadEventStart-a.navigationStart),timing_domain_lookup:b(a.domainLookupEnd-a.domainLookupStart),timing_server_connection:b(a.connectEnd-a.connectStart),timing_server_response:b(a.responseStart-a.requestStart),timing_page_download:b(a.responseEnd-
+a.responseStart),timing_redirection:b(a.fetchStart-a.navigationStart),timing_document_interactive:b(a.domInteractive-a.navigationStart),timing_document_content_loaded:b(a.domContentLoadedEventStart-a.navigationStart),event:"timing"})})();</script></body></html>
