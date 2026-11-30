@@ -4,3 +4,5 @@ dist/
 runs/
 storage/
 *.log
+# LINE の希望枠（実データ）
+line.txt
