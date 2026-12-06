@@ -71,7 +71,8 @@ export function loadFacilityConfig(file = fromRoot('config/facilities.yaml')): F
   return parseFacilityConfig(parseYaml(fs.readFileSync(file, 'utf8')));
 }
 
-export function loadSiteConfig(file = fromRoot('config/site.yaml')): SiteConfig {
+/** 設定のファイルは、環境変数 ITA_SITE_CONFIG で差し替えられる（テスト用）。 */
+export function loadSiteConfig(file = process.env.ITA_SITE_CONFIG || fromRoot('config/site.yaml')): SiteConfig {
   const raw = (parseYaml(fs.readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>;
   const pause = raw.pauseMs;
   if (!Array.isArray(pause) || pause.length !== 2 || !pause.every((n) => typeof n === 'number')) throw new Error('設定が正しくありません: pauseMs は [最小, 最大] の数');
