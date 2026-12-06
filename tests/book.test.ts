@@ -210,9 +210,38 @@ describe('料金確認の画面（fixture）の読み取り', () => {
 });
 
 describe('申込入力の画面（fixture）', () => {
+  // 第１・第２に分かれるホールの申込入力にだけある「音の調整」の欄（2026-12-06 の画面の形）
+  const addSound = (page: Page) =>
+    page.evaluate(`(() => {
+      const s = document.createElement('select');
+      s.name = 'cmbOtomore'; s.id = 'cmbOtomore';
+      for (const t of ['選択してください', '１．音出さない・隣で音可', '２．音出さない・隣で音不可', '３．大きな音を出す']) { const o = document.createElement('option'); o.textContent = t; o.value = t; s.appendChild(o); }
+      document.body.appendChild(s);
+    })()`);
+  const soundOf = (page: Page) => page.evaluate(`document.querySelector('select[name=cmbOtomore]').selectedOptions[0].textContent`);
+
+  it('音の調整の欄があれば、設定の文字に合う選択肢を選ぶ', async () => {
+    const page = await open(fixture('apply-input-page.html'));
+    await addSound(page);
+    await new ApplyInputPage(session(page)).fill({ purpose: 'ダンス', content: '', genre: '', attendees: 12, sound: '大きな音を出す' });
+    expect(await soundOf(page)).toBe('３．大きな音を出す');
+  });
+
+  it('音の調整が決まっていなければ、推測で選ばずに止まる（やり直さない）', async () => {
+    const page = await open(fixture('apply-input-page.html'));
+    await addSound(page);
+    await expect(new ApplyInputPage(session(page)).fill({ purpose: 'ダンス', content: '', genre: '', attendees: 12, sound: '' })).rejects.toThrow('application.sound');
+  });
+
+  it('音の調整の文字が 2 つ以上に合えば止まる', async () => {
+    const page = await open(fixture('apply-input-page.html'));
+    await addSound(page);
+    await expect(new ApplyInputPage(session(page)).fill({ purpose: 'ダンス', content: '', genre: '', attendees: 12, sound: '音出さない' })).rejects.toThrow('2 件');
+  });
+
   it('行事名称・入場者数・行事内容・ジャンルを入れる', async () => {
     const page = await open(fixture('apply-input-page.html'));
-    await new ApplyInputPage(session(page)).fill({ purpose: 'ダンス', content: 'テスト', genre: '', attendees: 12 });
+    await new ApplyInputPage(session(page)).fill({ purpose: 'ダンス', content: 'テスト', genre: '', attendees: 12, sound: '' });
     const v = await page.evaluate(`({
       purpose: document.querySelector('select[name=cmbRiyoMokuteki]').selectedOptions[0].textContent.trim(),
       count: document.querySelector('input[name=txtNyujoCount]').value,
@@ -311,5 +340,18 @@ describe('認証情報', () => {
     expect(loadCredentials(path.join(dir, 'a.env'))).toBeNull();
     fs.writeFileSync(path.join(dir, 'b.env'), 'ITA_USER_ID=u1\nITA_PASSWORD="p w#1"\n');
     expect(loadCredentials(path.join(dir, 'b.env'))).toEqual({ userId: 'u1', password: 'p w#1' });
+  });
+});
+
+describe('planApplications（第１・第２に分かれるホール）', () => {
+  it('板橋第1・第2 は別々の申込にし、部屋選択ではどちらも「半面」を選ぶ。表の部屋名は第１・第２', () => {
+    const cfg = loadFacilityConfig();
+    const r = parseWishes('2/20(土)18:00-21:30 @板橋第1\n2/20(土)18:00-21:30 @板橋第2', cfg, '2026-12-06');
+    expect(r.errors).toEqual([]);
+    const plans = planApplications(r.wishes, cfg, '2026-12-06');
+    expect(plans.map((p) => [p.room, p.selectRoom])).toEqual([
+      ['板橋地域センター第１レクホール', '板橋地域センターレクリエーションホール半面'],
+      ['板橋地域センター第２レクホール', '板橋地域センターレクリエーションホール半面'],
+    ]);
   });
 });

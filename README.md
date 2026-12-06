@@ -116,7 +116,7 @@ npm start -- <コマンド> …
 ```
 
 - 「半面」の部屋を選ぶと、カレンダーには第１・第２のホールが別々の行で出る。`suggest` は、カレンダーに出た行の名前のまま出す。
-- `book` は、`config/facilities.yaml` の部屋名で引くので、第１・第２に分かれるホールはまだ申込めない（手で申込む）。
+- `book` は、第１・第２に分かれるホールも申込める（`config/facilities.yaml` の `selectRoom` で「半面」を選び、`room` のホールのマスを選ぶ）。これらのホールの申込入力には、必須の「音の調整」の欄がある。`config/site.yaml` の `application.sound` に、選択肢の文字の一部を書く（空なら、欄が出たときに止まる）。
 
 ### `check <ファイル> [--login] [--json]`
 

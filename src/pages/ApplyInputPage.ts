@@ -1,3 +1,5 @@
+import { StopError } from '../site/session.ts';
+import { norm } from '../util.ts';
 import { BasePage } from './BasePage.ts';
 
 export interface ApplyValues {
@@ -5,6 +7,8 @@ export interface ApplyValues {
   content: string;
   genre: string;
   attendees: number;
+  /** 音の調整（第１・第２に分かれるホールだけにある必須の欄）。選択肢の文字の一部（例: 大きな音を出す）。空なら、欄が出たら止まる */
+  sound: string;
 }
 
 /** 申込入力（申込内容入力）（yoyaku/CalendarStatusSelect.cgi）。選んだ全部の枠に共通の、1 組の入力欄。 */
@@ -15,6 +19,21 @@ export class ApplyInputPage extends BasePage {
     if (v.content) await this.page.fill('input[name=txtGyojiNaiyo]', v.content);
     if (v.genre) await this.page.selectOption('select[name=cmbGenreSmall]', { label: v.genre });
     await this.page.fill('input[name=txtNyujoCount]', String(v.attendees));
+    await this.fillSound(v.sound);
+  }
+
+  /** 音の調整の欄（select#cmbOtomore）。欄が無い部屋では何もしない。決まっていなければ、推測で選ばずに止まる。 */
+  private async fillSound(sound: string) {
+    const select = this.page.locator('select[name=cmbOtomore]');
+    if (!(await select.count())) return;
+    const labels = await select.locator('option').allTextContents();
+    const choices = labels.filter((l) => !l.includes('選択してください'));
+    if (!sound) {
+      throw new StopError(`この部屋には「音の調整」の欄があります。config/site.yaml の application.sound に、選択肢（${choices.map((c) => c.trim()).join('／')}）のどれかを書いてください`);
+    }
+    const hit = choices.filter((l) => norm(l).includes(norm(sound)));
+    if (hit.length !== 1) throw new StopError(`音の調整「${sound}」に合う選択肢が ${hit.length} 件です（選択肢: ${choices.map((c) => c.trim()).join('／')}）`);
+    await select.selectOption({ label: hit[0] });
   }
 
   /** 「次に進む」→ 料金確認（ここで予約は確定しない。確定は料金確認の「確定ボタン」）。 */

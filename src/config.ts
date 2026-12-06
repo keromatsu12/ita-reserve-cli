@@ -31,6 +31,8 @@ export interface ApplicationConfig {
   genre: string;
   /** 入場者数。null なら、book の --attendees で指定する */
   attendees: number | null;
+  /** 音の調整（第１・第２に分かれるホールだけにある欄）。選択肢の文字の一部。空なら、欄が出たら止まる */
+  sound: string;
 }
 export interface SiteConfig {
   baseUrl: string;
@@ -107,6 +109,7 @@ export function loadSiteConfig(file = process.env.ITA_SITE_CONFIG || fromRoot('c
       content: String(app.content ?? '').trim(),
       genre: String(app.genre ?? '').trim(),
       attendees,
+      sound: String(app.sound ?? '').trim(),
     },
     at: {
       loginLeadMinutes: Number((raw.at as Record<string, unknown> | undefined)?.loginLeadMinutes ?? 5),

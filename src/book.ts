@@ -26,7 +26,10 @@ import { clockString, epochInZone, sleep, sleepUntil } from './util.ts';
 export interface ApplicationPlan {
   type: string;
   place: string;
+  /** カレンダー・料金確認での部屋名 */
   room: string;
+  /** 部屋選択の画面で選ぶ名前（「半面」のときは room と違う） */
+  selectRoom: string;
   /** カレンダーの表示開始日（月の 1 日。今月なら今日）。ここから 31 日分が出る */
   start: string;
   wishes: Wish[];
@@ -43,7 +46,7 @@ export function planApplications(wishes: Wish[], cfg: FacilityConfig, today: str
     if (!f) throw new Error(`施設「${w.facility}」が設定にありません`);
     const start = monthStarts([w.date], today)[0];
     const key = `${f.type}|${f.place}|${f.room}|${start}`;
-    const plan = plans.get(key) ?? { type: f.type, place: f.place, room: f.room, start, wishes: [] };
+    const plan = plans.get(key) ?? { type: f.type, place: f.place, room: f.room, selectRoom: f.selectRoom, start, wishes: [] };
     plan.wishes.push(w);
     plans.set(key, plan);
   }
@@ -178,7 +181,7 @@ async function bookOne(session: Session, plan: ApplicationPlan, opts: BookOption
   await new TypeSelectPage(session).choose(plan.type);
   await new PlaceSelectPage(session).choose(plan.place);
   const rooms = new RoomSelectPage(session);
-  await rooms.select([plan.room]);
+  await rooms.select([plan.selectRoom]);
   await rooms.next();
 
   const cal = new CalendarPage(session, true);
