@@ -1,5 +1,6 @@
 import type { CheckResult } from './check.ts';
-import { weekdayOf } from './util.ts';
+import type { FacilityConfig } from './config.ts';
+import { norm, weekdayOf } from './util.ts';
 
 /** 1 つの日・時間帯について、部屋を状態ごとに分けたもの。 */
 export interface SlotSuggestion {
@@ -33,6 +34,43 @@ export function summarize(results: CheckResult[]): SlotSuggestion[] {
     else s.unknown.push({ facility: r.facility, status: r.status });
   }
   return [...map.values()].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+}
+
+export interface WishFileMeta {
+  /** 照会した時刻（表示用） */
+  checkedAt: string;
+  loggedIn: boolean;
+  /** このファイルのパス（book のコマンドの例に入れる） */
+  path: string;
+}
+
+/**
+ * 取れそうな枠を、book にそのまま渡せる希望のファイルにする。
+ * 行は全部「#」で止めておき、申込みたい行だけ「#」を外して使う（渡しただけでは何も申込まない）。
+ * 呼び名は config/facilities.yaml の name。表の部屋名から引けないホールは、メモとして書く。
+ */
+export function wishFileOf(rows: CheckResult[], cfg: FacilityConfig, meta: WishFileMeta): string {
+  const nameOf = (room: string) => cfg.facilities.find((f) => norm(f.room) === norm(room))?.name;
+  const out = [
+    `# suggest の結果（${meta.checkedAt} に${meta.loggedIn ? 'ログインして' : 'ゲストで'}照会）`,
+    meta.loggedIn ? '# 「取れそう」＝その時点でウェブから申込めた枠。' : '# ゲストの「空いて見える」は、ウェブで申込めるとは限らない。',
+    '# 申込みたい行だけ、先頭の「# 」を消す。そのあと、まず --submit なしで料金確認まで進めて確かめる:',
+    `#   npm start -- book ${meta.path}`,
+    '',
+  ];
+  for (const s of summarize(rows)) {
+    if (!s.open.length) continue;
+    const [, m, d] = s.date.split('-').map(Number);
+    out.push(`# ── ${m}/${d}(${weekdayOf(s.date)}) ${s.slot} ${s.start}-${s.end}`);
+    for (const row of rows.filter((r) => r.date === s.date && r.start === s.start && r.status === '空き')) {
+      const name = nameOf(row.room);
+      const when = `${m}/${d}(${weekdayOf(s.date)})${s.start}-${s.end}`;
+      out.push(name ? `# ${when} @${name}  # ${row.facility}` : `# （設定に無いホールなので book に渡せない: ${row.facility}）`);
+    }
+    out.push('');
+  }
+  if (out.length === 5) out.push('# 取れそうな枠はありませんでした。');
+  return `${out.join('\n').trimEnd()}\n`;
 }
 
 /** まとめを、人が読む文にする。loggedIn でなければ「空き」は申込めるとは限らないと書き添える。 */

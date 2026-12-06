@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { type ApplicationResult, type BookOutput, loginLeadMinutes, planApplications, runBook } from './book.ts';
 import { checkWishes } from './check.ts';
@@ -8,16 +9,18 @@ import { login } from './login.ts';
 import { type ParseResult, parseWishes } from './parse.ts';
 import { siteRunWindowError } from './runWindow.ts';
 import type { AuthMode } from './site/auth.ts';
-import { BlockedError, LoginError } from './site/session.ts';
-import { formatSuggestions, summarize } from './suggest.ts';
+import { BlockedError, LoginError, timestamp } from './site/session.ts';
+import { formatSuggestions, summarize, wishFileOf } from './suggest.ts';
 import { epochInZone, formatTable, parseAtTime, todayIn, weekdayOf } from './util.ts';
 
 const USAGE = `使い方:
   ita parse <ファイル>                       LINE のテキスト（- か省略で標準入力）を、希望の一覧にして JSON で出す
   ita check <ファイル> [--login] [--json]    空きを照会し、希望ごとの結果を表で出す。ゲストの「空き」は、いま申込めるとは限らない。
                                              --login を付けると、ログインして読み、申込める「空き」と「申込対象外」を分ける
-  ita suggest <ファイル> [--guest] [--json]  日付と時間帯だけの行（@施設は省ける）を、設定の全部の部屋で照会し、
-                                             日付・時間帯ごとに「取れそうな部屋」をまとめて出す。初期はログインして読む
+  ita suggest <ファイル> [--guest] [--json] [--out ファイル]
+                                             日付と時間帯だけの行（@施設は省ける）を、設定の全部の部屋で照会し、
+                                             日付・時間帯ごとに「取れそうな部屋」をまとめて出す。初期はログインして読む。
+                                             取れそうな枠を book 用のファイル（初期は wishes/suggest-<日時>.txt）に書き出す
   ita login [--keep]                       ブラウザを開き、手でログインしたあとのセッションを storage/state.json に保存する
   ita book <ファイル> [--attendees N]        ログインして、希望の枠を料金確認の画面まで進め、希望と突き合わせて止まる（確定しない）
   ita book <ファイル> --submit               全項目が一致した申込だけ、確定ボタンを押す（予約が確定し、支払いの義務が出る）
@@ -152,6 +155,7 @@ async function main(): Promise<number> {
       keep: { type: 'boolean' },
       login: { type: 'boolean' },
       guest: { type: 'boolean' },
+      out: { type: 'string' },
       'manual-login': { type: 'boolean' },
       attendees: { type: 'string' },
       'max-total': { type: 'string' },
@@ -262,6 +266,12 @@ async function main(): Promise<number> {
     const list = summarize(out.tableRows);
     console.log(values.json ? JSON.stringify(list, null, 2) : formatSuggestions(list, loggedIn));
     if (!loggedIn) console.error('\n注意: ゲストの「空いて見える」は、いまウェブで申込めるとは限りません。');
+    // 取れそうな枠を、book に渡せるファイルにする（行は全部「#」で止めてある）
+    const wishPath = values.out ?? path.join('wishes', `suggest-${timestamp()}.txt`);
+    fs.mkdirSync(path.dirname(path.resolve(wishPath)), { recursive: true });
+    const checkedAt = new Date().toLocaleString('ja-JP', { timeZone: site.timezone, hour12: false });
+    fs.writeFileSync(wishPath, wishFileOf(out.tableRows, cfg, { checkedAt, loggedIn, path: wishPath.replaceAll('\\', '/') }));
+    console.error(`\nbook 用のファイル: ${wishPath}（申込みたい行の先頭の「# 」を消して、book に渡す）`);
     if (out.unknownAlts.length) {
       console.error(`\n知らない alt が出ました。docs/site-notes.md に足してください: ${out.unknownAlts.map((a) => `「${a}」`).join('、')}`);
     }

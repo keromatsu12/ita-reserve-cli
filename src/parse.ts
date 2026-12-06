@@ -84,7 +84,8 @@ export function parseWishes(text: string, cfg: FacilityConfig, today: string, op
   const result: ParseResult = { wishes: [], skipped: [], errors: [] };
   text.split(/\r?\n/).forEach((raw, idx) => {
     const line = idx + 1;
-    const normalized = raw.normalize('NFKC');
+    // 「#」から後ろはメモ（suggest が書き出すファイルで使う）。「#」で始まる行は、申込まない候補として飛ばす（知らせない）
+    const normalized = raw.normalize('NFKC').replace(/#.*$/, '');
     if (!normalized.trim()) return;
     const m = LINE_RE.exec(normalized);
     if (!m) {
