@@ -24,9 +24,18 @@ export function statusOf(alt: string | null | undefined): CellStatus {
   return `不明(${alt ?? 'altなし'})`;
 }
 
-/** 「富士見地域センターレクホール（１２０名）」→「富士見地域センターレクホール」 */
+/** 定員の書き方は 2 通りある: 「…レクホール（１２０名）」と「…レクホール １７０名」（括弧なし）。 */
+const CAPACITY_RE = /\(?(\d+)名\)?$/;
+
+/** 「富士見地域センターレクホール（１２０名）」「仲町地域センター第１レクホール １７０名」→ 定員を除いた部屋名 */
 export function roomNameOf(facilityCell: string): string {
-  return norm(facilityCell).replace(/\([^)]*名\)$/, '');
+  return norm(facilityCell).replace(CAPACITY_RE, '');
+}
+
+/** 施設名のセルの定員（書いていなければ null）。 */
+export function capacityOf(facilityCell: string): number | null {
+  const m = CAPACITY_RE.exec(norm(facilityCell));
+  return m ? Number(m[1]) : null;
 }
 
 export function slotKey(room: string, date: string, start: string, end: string): string {
@@ -42,6 +51,8 @@ export interface Calendar {
   positions: Map<string, CellPosition>;
   /** 表に出ていた部屋名 */
   rooms: string[];
+  /** 部屋名 → 定員（書いていなければ null） */
+  capacities: Map<string, number | null>;
   /** 表が読んだ日付の範囲 */
   from: string;
   to: string;
@@ -70,9 +81,11 @@ export function interpretCalendar(raw: RawCalendar, startDate: string): Calendar
   const cells = new Map<string, string | null>();
   const positions = new Map<string, CellPosition>();
   const rooms: string[] = [];
+  const capacities = new Map<string, number | null>();
   for (const [fi, fac] of raw.facilities.entries()) {
     const room = roomNameOf(fac.name);
     rooms.push(room);
+    capacities.set(room, capacityOf(fac.name));
     for (const [si, slot] of fac.slots.entries()) {
       const times = [...slot.time.normalize('NFKC').matchAll(/(\d{1,2}):(\d{2})/g)].map((t) => hhmm(t[1], t[2]));
       if (times.length !== 2) throw new Error(`時間帯の行を読めません: ${slot.time}`);
@@ -84,7 +97,7 @@ export function interpretCalendar(raw: RawCalendar, startDate: string): Calendar
       });
     }
   }
-  return { cells, positions, rooms, from: dates[0], to: dates[dates.length - 1] };
+  return { cells, positions, rooms, capacities, from: dates[0], to: dates[dates.length - 1] };
 }
 
 /** 希望の 1 マスの、表の中の位置。表に無ければ null。 */

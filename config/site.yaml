@@ -5,6 +5,8 @@ timezone: Asia/Tokyo
 pauseMs: [1000, 2000]
 # 失敗したときにやり直す回数の上限（アクセス集中・CAPTCHA のときはやり直さず止まる）
 maxRetries: 3
+# 1 回の照会で、カレンダーに並べる部屋の数の上限（suggest で多くの部屋を見るとき、超えたら分けて照会する）
+maxRoomsPerView: 6
 
 # book が「申込入力」の画面に入れる値。行事名称と入場者数は、サイトの入力欄に合わせる（docs/site-notes.md の「8. 申込入力」）
 application:

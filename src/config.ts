@@ -12,7 +12,13 @@ export interface Facility {
   /** サイトの「種類」「場所」「部屋名」の表示文字 */
   type: string;
   place: string;
+  /** カレンダー・料金確認・予約一覧での部屋名 */
   room: string;
+  /**
+   * 部屋選択の画面での名前。room と違うときだけ設定に書く（省けば room）。
+   * 「半面」の部屋は、選ぶとカレンダーに第１・第２の 2 つのホールが出るので、2 つの room が同じ selectRoom を持つ。
+   */
+  selectRoom: string;
 }
 export interface FacilityConfig { slots: Slot[]; facilities: Facility[] }
 /** 申込入力（行事名称・行事内容・ジャンル・入場者数）に入れる値。 */
@@ -31,6 +37,8 @@ export interface SiteConfig {
   timezone: string;
   pauseMs: [number, number];
   maxRetries: number;
+  /** 1 回の照会で、カレンダーに並べる部屋の数の上限。超えたら分けて照会する */
+  maxRoomsPerView: number;
   application: ApplicationConfig;
   /** book --at の待ち方 */
   at: { loginLeadMinutes: number; sessionSafeMinutes: number };
@@ -45,6 +53,12 @@ export const fromRoot =(rel: string) => fileURLToPath(new URL(`../${rel}`, impor
 function str(v: unknown, what: string): string {
   if (typeof v !== 'string' || v.trim() === '') throw new Error(`設定が正しくありません: ${what} が文字列ではありません`);
   return v.trim();
+}
+
+function positiveInt(v: unknown, what: string): number {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`設定が正しくありません: ${what} は 1 以上の整数`);
+  return n;
 }
 
 /** 設定の中身を確かめて形にする。テストのため、ファイルを読む処理と分けてある。 */
@@ -63,6 +77,7 @@ export function parseFacilityConfig(raw: unknown): FacilityConfig {
     type: str(f.type, `facilities[${i}].type`),
     place: str(f.place, `facilities[${i}].place`),
     room: str(f.room, `facilities[${i}].room`),
+    selectRoom: f.selectRoom == null ? str(f.room, `facilities[${i}].room`) : str(f.selectRoom, `facilities[${i}].selectRoom`),
   }));
   return { slots, facilities };
 }
@@ -86,6 +101,7 @@ export function loadSiteConfig(file = process.env.ITA_SITE_CONFIG || fromRoot('c
     timezone: str(raw.timezone, 'timezone'),
     pauseMs: [pause[0], pause[1]],
     maxRetries: Number(raw.maxRetries ?? 3),
+    maxRoomsPerView: positiveInt(raw.maxRoomsPerView ?? 6, 'maxRoomsPerView'),
     application: {
       purpose: str(app.purpose ?? 'ダンス', 'application.purpose'),
       content: String(app.content ?? '').trim(),

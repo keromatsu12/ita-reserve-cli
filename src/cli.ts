@@ -9,13 +9,16 @@ import { type ParseResult, parseWishes } from './parse.ts';
 import { siteRunWindowError } from './runWindow.ts';
 import type { AuthMode } from './site/auth.ts';
 import { BlockedError, LoginError } from './site/session.ts';
+import { formatSuggestions, summarize } from './suggest.ts';
 import { epochInZone, formatTable, parseAtTime, todayIn, weekdayOf } from './util.ts';
 
 const USAGE = `使い方:
   ita parse <ファイル>                       LINE のテキスト（- か省略で標準入力）を、希望の一覧にして JSON で出す
   ita check <ファイル> [--login] [--json]    空きを照会し、希望ごとの結果を表で出す。ゲストの「空き」は、いま申込めるとは限らない。
                                              --login を付けると、ログインして読み、申込める「空き」と「申込対象外」を分ける
-  ita login [--keep]                         ブラウザを開き、手でログインしたあとのセッションを storage/state.json に保存する
+  ita suggest <ファイル> [--guest] [--json]  日付と時間帯だけの行（@施設は省ける）を、設定の全部の部屋で照会し、
+                                             日付・時間帯ごとに「取れそうな部屋」をまとめて出す。初期はログインして読む
+  ita login [--keep]                       ブラウザを開き、手でログインしたあとのセッションを storage/state.json に保存する
   ita book <ファイル> [--attendees N]        ログインして、希望の枠を料金確認の画面まで進め、希望と突き合わせて止まる（確定しない）
   ita book <ファイル> --submit               全項目が一致した申込だけ、確定ボタンを押す（予約が確定し、支払いの義務が出る）
   ita book <ファイル> --at HH:MM             その時刻まで待ってから始める（先着の開始時刻用。5 分前にログインしておく）
@@ -148,6 +151,7 @@ async function main(): Promise<number> {
       headed: { type: 'boolean' },
       keep: { type: 'boolean' },
       login: { type: 'boolean' },
+      guest: { type: 'boolean' },
       'manual-login': { type: 'boolean' },
       attendees: { type: 'string' },
       'max-total': { type: 'string' },
@@ -173,7 +177,7 @@ async function main(): Promise<number> {
     await login(site, { keep: values.keep });
     return 0;
   }
-  if (!['parse', 'check', 'book'].includes(command)) {
+  if (!['parse', 'check', 'book', 'suggest'].includes(command)) {
     console.error(`知らないコマンドです: ${command}\n${USAGE}`);
     return 1;
   }
@@ -181,7 +185,7 @@ async function main(): Promise<number> {
   const cfg = loadFacilityConfig();
   const site = loadSiteConfig();
   const today = values.today ?? todayIn(site.timezone);
-  const parsed = parseWishes(readInput(file), cfg, today);
+  const parsed = parseWishes(readInput(file), cfg, today, { allFacilities: command === 'suggest' });
   // 受けられない行があるときは、何も出さず・何も照会せずに止める
   if (reportParse(parsed)) return 1;
 
@@ -245,6 +249,26 @@ async function main(): Promise<number> {
   }
 
   if (outsideRunWindow(site, Date.now(), 'いまの時刻')) return 1;
+
+  if (command === 'suggest') {
+    const loggedIn = !values.guest;
+    const rooms = new Set(parsed.wishes.map((w) => w.room)).size;
+    console.error(`${rooms} 部屋を${loggedIn ? 'ログインして' : 'ゲストで'}照会します（1 画面に ${site.maxRoomsPerView} 部屋まで）。申込はしません。`);
+    const out = await checkWishes(parsed.wishes, cfg, site, {
+      today,
+      headed: values.headed,
+      auth: loggedIn ? authFor(values['manual-login']) : { kind: 'guest' },
+    });
+    const list = summarize(out.tableRows);
+    console.log(values.json ? JSON.stringify(list, null, 2) : formatSuggestions(list, loggedIn));
+    if (!loggedIn) console.error('\n注意: ゲストの「空いて見える」は、いまウェブで申込めるとは限りません。');
+    if (out.unknownAlts.length) {
+      console.error(`\n知らない alt が出ました。docs/site-notes.md に足してください: ${out.unknownAlts.map((a) => `「${a}」`).join('、')}`);
+    }
+    console.error(`画面の記録: ${out.runDir}`);
+    return 0;
+  }
+
   const out = await checkWishes(parsed.wishes, cfg, site, {
     today,
     headed: values.headed,
