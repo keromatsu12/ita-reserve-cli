@@ -31,6 +31,26 @@ export function timestamp(d = new Date()): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+/** runs/<日時>/ の中のフォルダ。番号は見る順。 */
+export const RECORD_FOLDERS = {
+  /** 必ず見る: 予約が確定した画面と、途中で止まった・失敗した画面 */
+  must: '1_必ず見る',
+  /** 見てほしい: 確定の前に中身を確かめる画面（料金確認・予約一覧・空き状況のカレンダー） */
+  review: '2_見てほしい',
+  /** 記録: それ以外の画面と、全部の画面の HTML（調べるとき用） */
+  trace: '3_記録',
+} as const;
+
+const MUST_SEE = /^(予約完了|確定後の異常|確定の確認モーダル|error|blocked-|ログイン失敗|申込入力で止まった|予約一覧の確認で失敗)/;
+const REVIEW = /^(料金確認|予約一覧照会|カレンダー-\d)/;
+
+/** 画面の名前（record に渡す名前）から、スクリーンショットを置くフォルダを決める。 */
+export function recordFolderOf(name: string): string {
+  if (MUST_SEE.test(name)) return RECORD_FOLDERS.must;
+  if (REVIEW.test(name)) return RECORD_FOLDERS.review;
+  return RECORD_FOLDERS.trace;
+}
+
 /**
  * 1 回の実行の間の、ブラウザのページ 1 つ。画面を移る前の待ち、画面ごとの記録（runs/<日時>/）、アクセス集中の検知を受け持つ。
  * 並列には開かない（ページは 1 つだけ）。
@@ -88,13 +108,21 @@ export class Session {
   /** 直近に記録したスクリーンショットのパス。 */
   lastScreenshot = '';
 
-  /** 今の画面のスクリーンショットと HTML を残す。スクリーンショットのパスを返す。 */
+  /**
+   * 今の画面のスクリーンショットと HTML を残す。スクリーンショットのパスを返す。
+   * スクリーンショットは、画面の名前で 3 つのフォルダに分ける（recordFolderOf）。HTML は調べるとき用なので、全部 3_記録 に置く。
+   */
   async record(name: string): Promise<string> {
-    const base = path.join(this.runDir, `${this.label}${String(++this.count).padStart(2, '0')}-${name}`);
-    await this.page.screenshot({ path: `${base}.png`, fullPage: true });
-    fs.writeFileSync(`${base}.html`, await this.page.content());
-    this.lastScreenshot = `${base}.png`;
-    return this.lastScreenshot;
+    const file = `${this.label}${String(++this.count).padStart(2, '0')}-${name}`;
+    const shotDir = path.join(this.runDir, recordFolderOf(name));
+    const logDir = path.join(this.runDir, RECORD_FOLDERS.trace);
+    fs.mkdirSync(shotDir, { recursive: true });
+    fs.mkdirSync(logDir, { recursive: true });
+    const shot = path.join(shotDir, `${file}.png`);
+    await this.page.screenshot({ path: shot, fullPage: true });
+    fs.writeFileSync(path.join(logDir, `${file}.html`), await this.page.content());
+    this.lastScreenshot = shot;
+    return shot;
   }
 
   /** アクセス集中・CAPTCHA の表示が出ていたら止める。 */

@@ -34,7 +34,7 @@ LINE で回ってくる希望枠（例: `2/6(土)18:00-21:30 @仲宿地域セン
 | N-02 | サイトに負荷をかけない。画面を移る前に 1〜2 秒待つ。並列で開かない。リトライは 3 回まで | `Session.pause`・`config/site.yaml` の `pauseMs`・`maxRetries` |
 | N-03 | アクセス集中・CAPTCHA が出たら、何もせずに止まる | `Session.guard`・`BlockedError`（終了コード 2） |
 | N-04 | 利用者番号とパスワードを、画面・ログ・コミットに出さない | `credentials.ts`・`LoginPage`（入力の前に記録する） |
-| N-05 | 実行ごとに、画面のスクリーンショットと HTML を `runs/<日時>/` に残す | `Session.record` |
+| N-05 | 実行ごとに、画面のスクリーンショットと HTML を `runs/<日時>/` に残す。スクリーンショットは「必ず見る・見てほしい・記録」に分ける | `Session.record`・`recordFolderOf` |
 | N-06 | 区が変えるルールの値は、コードに埋めず設定に置く | `config/site.yaml` の `rules`・`at` |
 | N-07 | 知らない画面の表示は推測で決めない | `statusOf` が `不明(alt)` を返す・`assertScreen` |
 | N-08 | サイトにつなぐのは平日の 9:00〜24:00 だけ。土日・祝日と 0:00〜9:00 は動かさない | `runWindow.ts`・`cli.ts` の `outsideRunWindow`・`config/site.yaml` の `runWindow`（D-10） |
@@ -138,7 +138,7 @@ sequenceDiagram
 
 ### 実行の記録
 
-`runs/<YYYYMMDD-HHMMSS>/` に、画面ごとの `NN-画面名.png`・`.html` と `log.txt`。利用者番号が写るので、コミットも共有もしない。`storage/state.json`（`login` が保存）も同じ。
+`runs/<YYYYMMDD-HHMMSS>/` に、`1_必ず見る/`・`2_見てほしい/`・`3_記録/` と `log.txt`。スクリーンショット `NN-画面名.png` は画面の名前で 3 つに分け、`.html` は全部 `3_記録/` に置く（2026-12-06 から。それより前の実行は、フォルダに分けていない）。利用者番号が写るので、コミットも共有もしない。`storage/state.json`（`login` が保存）も同じ。
 
 ## 6. 主な処理
 
