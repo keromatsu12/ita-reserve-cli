@@ -4,7 +4,8 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadSiteConfig } from '../src/config.ts';
-import { RECORD_FOLDERS, Session, recordFolderOf } from '../src/site/session.ts';
+import { inputMessageOf } from '../src/pages/ApplyInputPage.ts';
+import { NoRetryError, RECORD_FOLDERS, RetryExhaustedError, Session, StopError, recordFolderOf } from '../src/site/session.ts';
 
 describe('recordFolderOf（スクリーンショットの置き場所）', () => {
   it('予約が確定した画面と、止まった・失敗した画面は「必ず見る」', () => {
@@ -47,5 +48,18 @@ describe('Session.record', () => {
     expect(fs.readdirSync(path.join(runDir, RECORD_FOLDERS.trace)).sort()).toEqual(['T-01-予約完了.html', 'T-02-料金確認.html', 'T-03-処理選択.html', 'T-03-処理選択.png']);
     expect(runDir.startsWith(os.tmpdir())).toBe(true);
     fs.rmSync(runDir, { recursive: true, force: true });
+  });
+});
+
+describe('やり直さない失敗', () => {
+  it('NoRetryError と RetryExhaustedError は StopError（book・check はやり直さずに止まり、book は予約一覧を確かめる）', () => {
+    expect(new NoRetryError('x')).toBeInstanceOf(StopError);
+    expect(new RetryExhaustedError('x')).toBeInstanceOf(StopError);
+  });
+
+  it('申込内容入力の画面の文字から、はじかれた理由を取り出す', () => {
+    const text = 'お知らせ\n処理選択に戻る\n●メッセージ\n音の調整 を選択してください。\n照会方法選択\n施設選択';
+    expect(inputMessageOf(text)).toBe('音の調整 を選択してください。');
+    expect(inputMessageOf('照会方法選択\n申込内容入力')).toBe('');
   });
 });

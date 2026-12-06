@@ -16,7 +16,7 @@ import { TypeSelectPage } from './pages/TypeSelectPage.ts';
 import type { Wish } from './parse.ts';
 import { type ReservationRow, matchesSlot } from './reservations.ts';
 import { type AuthMode, openYoyakuMenu, signIn } from './site/auth.ts';
-import { Session, StopError, timestamp } from './site/session.ts';
+import { RetryExhaustedError, Session, StopError, timestamp } from './site/session.ts';
 import { clockString, epochInZone, sleep, sleepUntil } from './util.ts';
 
 /**
@@ -311,7 +311,8 @@ export async function runBook(plans: ApplicationPlan[], site: SiteConfig, opts: 
             if (attempt < site.maxRetries) await menu.openYoyaku();
           }
         }
-        if (!result) throw lastError;
+        // やり直しの上限まで失敗した。それまでの結果は捨てずに、予約一覧を確かめてから止まる
+        if (!result) throw new RetryExhaustedError(`${plan.room}: ${site.maxRetries} 回やり直しても進めませんでした（最後の失敗: ${(lastError as Error)?.message}）。残りの申込は進めません`);
         results.push(result);
         carry.remaining -= result.selected.length;
         if (out.timing && !out.timing.reachedConfirm && result.confirm) out.timing.reachedConfirm = serverClock(Date.now());

@@ -7,6 +7,25 @@ import { median, sleep } from '../util.ts';
 /** やり直さずに止まるエラーの親。リトライの対象にしない。 */
 export class StopError extends Error {}
 
+/**
+ * やり直しても結果が変わらない失敗（入力がはじかれた、設定の部屋が画面に無い など）。
+ * やり直すと同じ画面まで何度も進み直してサイトに負荷をかけるので、1 回で止める。
+ */
+export class NoRetryError extends StopError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NoRetryError';
+  }
+}
+
+/** やり直しの上限まで失敗したとき。止まる前に、予約一覧の確認はする（StopError なので book が受け止める）。 */
+export class RetryExhaustedError extends StopError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RetryExhaustedError';
+  }
+}
+
 /** アクセス集中・CAPTCHA などで、サイトが受け付けないとき。やり直さず、何もせずに止まる。 */
 export class BlockedError extends StopError {
   constructor(message: string) {
