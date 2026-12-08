@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
-import { type ApplicationResult, type BookOutput, planApplications, runBook } from './book.ts';
+import { type ApplicationResult, type BookOutput, loginLeadMinutes, planApplications, runBook } from './book.ts';
 import { checkWishes } from './check.ts';
-import { loadFacilityConfig, loadSiteConfig } from './config.ts';
+import { type SiteConfig, loadFacilityConfig, loadSiteConfig } from './config.ts';
 import { loadCredentials } from './credentials.ts';
 import { login } from './login.ts';
 import { type ParseResult, parseWishes } from './parse.ts';
+import { siteRunWindowError } from './runWindow.ts';
 import type { AuthMode } from './site/auth.ts';
 import { BlockedError, LoginError } from './site/session.ts';
-import { formatTable, parseAtTime, todayIn, weekdayOf } from './util.ts';
+import { epochInZone, formatTable, parseAtTime, todayIn, weekdayOf } from './util.ts';
 
 const USAGE = `使い方:
   ita parse <ファイル>                       LINE のテキスト（- か省略で標準入力）を、希望の一覧にして JSON で出す
@@ -22,7 +23,8 @@ const USAGE = `使い方:
       --manual-login    .env を使わず、ブラウザで手でログインする（--login / book のとき）
       --max N           book: 1 回の実行で確定する枠の数の上限（初期値は希望の件数）
       --max-total 円    book: 合計金額の上限。超えると不一致にする
-      --today YYYY-MM-DD  今日の日付を決める（年の推定に使う。テスト用）`;
+      --today YYYY-MM-DD  今日の日付を決める（年の推定に使う。テスト用）
+動かしてよい時間: check / book / login は、config/site.yaml の runWindow（初期値は平日の 09:00〜24:00）の外では、サイトにつながずに止まる`;
 
 function readInput(file: string | undefined): string {
   if (!file || file === '-') return fs.readFileSync(0, 'utf8');
@@ -34,6 +36,18 @@ function reportParse(result: ParseResult): boolean {
   for (const s of result.skipped) console.error(`飛ばした行: ${s.line} 行目「${s.text}」（枠として読めません）`);
   for (const e of result.errors) console.error(`エラー: ${e.line} 行目「${e.text}」 ${e.message}`);
   return result.errors.length > 0;
+}
+
+/**
+ * その時刻（epoch ms）が、動かしてよい時間（runWindow）の外なら、知らせて true を返す。サイトにはつながない。
+ * 土日・祝日と夜中（初期値は 0:00〜9:00）に動かさないのは、このツールの決まり（docs/design.md の 12）。
+ */
+function outsideRunWindow(site: SiteConfig, ms: number, what: string): boolean {
+  const reason = siteRunWindowError(ms, site);
+  if (!reason) return false;
+  const w = site.runWindow;
+  console.error(`${what}が、動かしてよい時間の外です（${reason}）。サイトにはつないでいません。動かせるのは${w.weekdaysOnly ? '平日の' : ''} ${w.start}〜${w.end} です（config/site.yaml の runWindow）。`);
+  return true;
 }
 
 /** ログインの入り方。.env があればフォームから、無い（または --manual-login）なら手で。値は表示しない。 */
@@ -154,7 +168,9 @@ async function main(): Promise<number> {
     return 1;
   }
   if (command === 'login') {
-    await login(loadSiteConfig(), { keep: values.keep });
+    const site = loadSiteConfig();
+    if (outsideRunWindow(site, Date.now(), 'いまの時刻')) return 1;
+    await login(site, { keep: values.keep });
     return 0;
   }
   if (!['parse', 'check', 'book'].includes(command)) {
@@ -199,6 +215,19 @@ async function main(): Promise<number> {
       console.error('--at は HH:MM の形（例: 09:00）で指定してください。');
       return 1;
     }
+    if (at) {
+      // --at: サイトにつなぐのは、開始の数分前のログインから。ログインの時刻と開始の時刻の両方が、動かしてよい時間に入ること
+      const targetMs = epochInZone(today, at, site.timezone);
+      if (targetMs <= Date.now()) {
+        console.error(`指定時刻 ${at} は、すでに過ぎています（今日は ${today}）。`);
+        return 1;
+      }
+      const leadMin = loginLeadMinutes(site);
+      if (outsideRunWindow(site, targetMs - leadMin * 60_000, `--at ${at} のログインの時刻（${leadMin} 分前）`)) return 1;
+      if (outsideRunWindow(site, targetMs, `--at ${at} の時刻`)) return 1;
+    } else if (outsideRunWindow(site, Date.now(), 'いまの時刻')) {
+      return 1;
+    }
     const plans = planApplications(parsed.wishes, cfg, today);
     console.error(`${plans.length} 件の申込（部屋 × 月）に分けて、料金確認の画面まで進めます。${values.submit ? '--submit あり: 全項目が一致した申込だけ、確定ボタンを押します。' : '確定はしません。'}`);
     const out = await runBook(plans, site, {
@@ -215,6 +244,7 @@ async function main(): Promise<number> {
     return printBook(out, site.rules.provisionalPaymentBusinessDays);
   }
 
+  if (outsideRunWindow(site, Date.now(), 'いまの時刻')) return 1;
   const out = await checkWishes(parsed.wishes, cfg, site, {
     today,
     headed: values.headed,
