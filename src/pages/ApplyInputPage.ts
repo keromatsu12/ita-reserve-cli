@@ -7,7 +7,7 @@ export interface ApplyValues {
   content: string;
   genre: string;
   attendees: number;
-  /** 音の調整（第１・第２に分かれるホールだけにある必須の欄）。選択肢の文字の一部（例: 大きな音を出す）。空なら、欄が出たら止まる */
+  /** 音の調整（第１・第２に分かれる施設だけにある必須の欄）。選択肢の文字の一部（例: 大きな音を出す）。空なら、欄が出たら止まる */
   sound: string;
 }
 

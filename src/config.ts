@@ -16,7 +16,7 @@ export interface Facility {
   room: string;
   /**
    * 部屋選択の画面での名前。room と違うときだけ設定に書く（省けば room）。
-   * 「半面」の部屋は、選ぶとカレンダーに第１・第２の 2 つのホールが出るので、2 つの room が同じ selectRoom を持つ。
+   * 「半面」の部屋は、選ぶとカレンダーに第１・第２の 2 つの施設が出るので、2 つの room が同じ selectRoom を持つ。
    */
   selectRoom: string;
 }
@@ -31,7 +31,7 @@ export interface ApplicationConfig {
   genre: string;
   /** 入場者数。null なら、book の --attendees で指定する */
   attendees: number | null;
-  /** 音の調整（第１・第２に分かれるホールだけにある欄）。選択肢の文字の一部。空なら、欄が出たら止まる */
+  /** 音の調整（第１・第２に分かれる施設だけにある欄）。選択肢の文字の一部。空なら、欄が出たら止まる */
   sound: string;
 }
 export interface SiteConfig {

@@ -210,7 +210,7 @@ describe('料金確認の画面（fixture）の読み取り', () => {
 });
 
 describe('申込入力の画面（fixture）', () => {
-  // 第１・第２に分かれるホールの申込入力にだけある「音の調整」の欄（2026-12-06 の画面の形）
+  // 第１・第２に分かれる施設の申込入力にだけある「音の調整」の欄（2026-12-06 の画面の形）
   const addSound = (page: Page) =>
     page.evaluate(`(() => {
       const s = document.createElement('select');
@@ -343,7 +343,7 @@ describe('認証情報', () => {
   });
 });
 
-describe('planApplications（第１・第２に分かれるホール）', () => {
+describe('planApplications（第１・第２に分かれる施設）', () => {
   it('板橋第1・第2 は別々の申込にし、部屋選択ではどちらも「半面」を選ぶ。表の部屋名は第１・第２', () => {
     const cfg = loadFacilityConfig();
     const r = parseWishes('2/20(土)18:00-21:30 @板橋第1\n2/20(土)18:00-21:30 @板橋第2', cfg, '2026-12-06');

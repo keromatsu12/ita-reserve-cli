@@ -51,7 +51,7 @@ describe('monthStarts', () => {
 });
 
 describe('設定', () => {
-  it('同梱の設定を読める（3 館が先頭・ホールは 28・部屋選択は 17・3 区分）', () => {
+  it('同梱の設定を読める（3 館が先頭・施設は 28・部屋選択は 17・3 区分）', () => {
     expect(cfg.facilities.slice(0, 3).map((f) => f.name)).toEqual(['仲宿地域センターレク', '富士見地域センターレク', '清水地域センターレク']);
     expect(new Set(cfg.facilities.map((f) => f.room)).size).toBe(28);
     expect(new Set(cfg.facilities.map((f) => f.selectRoom)).size).toBe(17);

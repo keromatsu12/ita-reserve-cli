@@ -86,11 +86,11 @@ describe('wishFileOf（book 用のファイル）', () => {
     expect(r.skipped).toEqual([]);
   });
 
-  it('取れそうな枠だけを、設定の呼び名で書く。設定に無いホールはメモにする', () => {
+  it('取れそうな枠だけを、設定の呼び名で書く。設定に無い施設はメモにする', () => {
     expect(text).toContain('# 2/20(土)18:00-21:30 @板橋地域センター第1レク  # 板橋地域センター第1レクホール(80名)');
     expect(text).not.toContain('@仲宿');
     expect(text).not.toContain('2/6(');
-    expect(text).toContain('設定に無いホールなので book に渡せない: 知らないホール(10名)');
+    expect(text).toContain('設定に無い施設なので book に渡せない: 知らないホール(10名)');
     expect(text).toContain('npm start -- book wishes/x.txt');
   });
 

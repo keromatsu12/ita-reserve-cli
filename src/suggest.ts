@@ -47,7 +47,7 @@ export interface WishFileMeta {
 /**
  * 取れそうな枠を、book にそのまま渡せる希望のファイルにする。
  * 行は全部「#」で止めておき、申込みたい行だけ「#」を外して使う（渡しただけでは何も申込まない）。
- * 呼び名は config/facilities.yaml の name。表の部屋名から引けないホールは、メモとして書く。
+ * 呼び名は config/facilities.yaml の name。表の部屋名から引けない施設は、メモとして書く。
  */
 export function wishFileOf(rows: CheckResult[], cfg: FacilityConfig, meta: WishFileMeta): string {
   const nameOf = (room: string) => cfg.facilities.find((f) => norm(f.room) === norm(room))?.name;
@@ -65,7 +65,7 @@ export function wishFileOf(rows: CheckResult[], cfg: FacilityConfig, meta: WishF
     for (const row of rows.filter((r) => r.date === s.date && r.start === s.start && r.status === '空き')) {
       const name = nameOf(row.room);
       const when = `${m}/${d}(${weekdayOf(s.date)})${s.start}-${s.end}`;
-      out.push(name ? `# ${when} @${name}  # ${row.facility}` : `# （設定に無いホールなので book に渡せない: ${row.facility}）`);
+      out.push(name ? `# ${when} @${name}  # ${row.facility}` : `# （設定に無い施設なので book に渡せない: ${row.facility}）`);
     }
     out.push('');
   }
