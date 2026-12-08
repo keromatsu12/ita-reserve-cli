@@ -1,3 +1,4 @@
+import { NoRetryError } from '../site/session.ts';
 import { BasePage } from './BasePage.ts';
 
 /**
@@ -9,7 +10,8 @@ export class RoomSelectPage extends BasePage {
   async select(rooms: string[]) {
     for (const room of rooms) {
       const row = this.row(room);
-      if ((await row.count()) !== 1) throw new Error(`部屋「${room}」の行が ${await row.count()} 件あります（1 件のはず）。config/facilities.yaml の room を確かめてください`);
+      // 設定の部屋名が画面と合わないのは、やり直しても直らない
+      if ((await row.count()) !== 1) throw new NoRetryError(`部屋「${room}」の行が ${await row.count()} 件あります（1 件のはず）。config/facilities.yaml の room を確かめてください`);
       await row.click();
       await this.session.pause();
       if ((await row.locator('img[src*="btn_check_o"]').count()) !== 1) throw new Error(`部屋「${room}」にチェックが付きませんでした`);

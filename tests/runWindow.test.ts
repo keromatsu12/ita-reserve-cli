@@ -39,9 +39,9 @@ describe('動かしてよい時間（runWindow）', () => {
     expect(w).toEqual({ start: '09:00', end: '24:00', weekdaysOnly: true, extraHolidays: [] });
   });
 
-  it('config/site.yaml の値は、平日の 09:00〜24:00', () => {
-    const site = loadSiteConfig();
-    expect(site.runWindow).toMatchObject({ start: '09:00', end: '24:00', weekdaysOnly: true });
+  it('config/site.yaml の値は、土日・祝日も含めて 09:00〜24:00（2026-12-06 に、土日も動かすことにした）', () => {
+    const site = loadSiteConfig(path.join(root, 'config/site.yaml'));
+    expect(site.runWindow).toMatchObject({ start: '09:00', end: '24:00', weekdaysOnly: false });
   });
 
   it('平日は 09:00 から 23:59 まで動かせる。0:00〜8:59 は動かさない', () => {
@@ -70,8 +70,15 @@ describe('動かしてよい時間（runWindow）', () => {
 });
 
 describe('CLI は、動かしてよい時間の外では、ブラウザを開かずに止まる', () => {
+  // 手元の設定に左右されないよう、平日だけ動かす設定を別に作って渡す
+  const weekdaySite = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ita-site-')), 'site.yaml');
+  fs.writeFileSync(weekdaySite, fs.readFileSync(path.join(root, 'config/site.yaml'), 'utf8').replace(/weekdaysOnly: *false/, 'weekdaysOnly: true'));
   const run = (...args: string[]) =>
-    spawnSync(process.execPath, [path.join(root, 'node_modules/tsx/dist/cli.mjs'), path.join(root, 'src/cli.ts'), ...args], { encoding: 'utf8', timeout: 30000 });
+    spawnSync(process.execPath, [path.join(root, 'node_modules/tsx/dist/cli.mjs'), path.join(root, 'src/cli.ts'), ...args], {
+      encoding: 'utf8',
+      timeout: 30000,
+      env: { ...process.env, ITA_SITE_CONFIG: weekdaySite },
+    });
   const withInput = (line: string, fn: (file: string) => void) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ita-test-'));
     const file = path.join(dir, 'in.txt');

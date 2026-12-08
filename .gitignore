@@ -6,3 +6,6 @@ storage/
 *.log
 # LINE の希望枠（実データ）
 line.txt
+# LINE の希望枠と、suggest が書き出した候補（実データ。README のほかはコミットしない）
+wishes/*
+!wishes/README.md

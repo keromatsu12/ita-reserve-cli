@@ -31,7 +31,7 @@ export interface ParseResult {
 const SEP = '[-\\u2010-\\u2015\\u2212\\u301c~\\u30fc]'; // - ‐ ‑ ‒ – — ― − 〜 ~ ー
 const LINE_RE = new RegExp(
   `^\\s*(\\d{1,2})/(\\d{1,2})\\s*\\(\\s*([${WEEKDAYS.join('')}])[^)]*\\)\\s*` +
-    `(\\d{1,2}):(\\d{2})\\s*${SEP}\\s*(\\d{1,2}):(\\d{2})\\s*@\\s*(.+?)\\s*$`,
+    `(\\d{1,2}):(\\d{2})\\s*${SEP}\\s*(\\d{1,2}):(\\d{2})\\s*(?:@\\s*(.+?))?\\s*$`,
 );
 
 type YearResult = { ok: true; date: string } | { ok: false; message: string };
@@ -72,11 +72,20 @@ export function splitSlots(start: string, end: string, slots: Slot[]): Slot[] | 
   return slots.slice(i, j + 1);
 }
 
-export function parseWishes(text: string, cfg: FacilityConfig, today: string): ParseResult {
+export interface ParseOptions {
+  /**
+   * 提案（suggest）用。行の施設を見ずに、設定の全部の部屋に広げる。「@施設」は省いてよい。
+   * 例: 2/6(土)9:00-17:00 → 午前・午後 × 全部の部屋
+   */
+  allFacilities?: boolean;
+}
+
+export function parseWishes(text: string, cfg: FacilityConfig, today: string, opts: ParseOptions = {}): ParseResult {
   const result: ParseResult = { wishes: [], skipped: [], errors: [] };
   text.split(/\r?\n/).forEach((raw, idx) => {
     const line = idx + 1;
-    const normalized = raw.normalize('NFKC');
+    // 「#」から後ろはメモ（suggest が書き出すファイルで使う）。「#」で始まる行は、申込まない候補として飛ばす（知らせない）
+    const normalized = raw.normalize('NFKC').replace(/#.*$/, '');
     if (!normalized.trim()) return;
     const m = LINE_RE.exec(normalized);
     if (!m) {
@@ -97,15 +106,22 @@ export function parseWishes(text: string, cfg: FacilityConfig, today: string): P
     const dated = inferDate(month, day, m[3], today);
     if (!dated.ok) return fail(dated.message);
 
-    const facility = findFacility(cfg, m[8]);
-    if (!facility) return fail(`施設の呼び名が config/facilities.yaml にありません: ${m[8]}（候補: ${suggestFacilities(cfg, m[8]).join('、')}）`);
+    let facilities = cfg.facilities;
+    if (!opts.allFacilities) {
+      if (!m[8]) return fail('施設がありません。「@仲宿地域センターレク」のように書いてください（suggest では省けます）');
+      const facility = findFacility(cfg, m[8]);
+      if (!facility) return fail(`施設の呼び名が config/facilities.yaml にありません: ${m[8]}（候補: ${suggestFacilities(cfg, m[8]).join('、')}）`);
+      facilities = [facility];
+    }
 
     const slots = splitSlots(start, end, cfg.slots);
     if (!slots) {
       return fail(`時間帯がどの区分にも合いません: ${start}-${end}（区分: ${cfg.slots.map((s) => `${s.name} ${s.start}-${s.end}`).join('、')}）`);
     }
     for (const slot of slots) {
-      result.wishes.push({ date: dated.date, slot: slot.name, start: slot.start, end: slot.end, facility: facility.name, room: facility.room, sourceLine: line });
+      for (const facility of facilities) {
+        result.wishes.push({ date: dated.date, slot: slot.name, start: slot.start, end: slot.end, facility: facility.name, room: facility.room, sourceLine: line });
+      }
     }
   });
   return result;

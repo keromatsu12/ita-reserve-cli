@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EXTRACT_CALENDAR_JS, type RawCalendar, interpretCalendar, lookup, roomNameOf, statusOf } from '../src/calendar.ts';
+import { EXTRACT_CALENDAR_JS, type RawCalendar, capacityOf, interpretCalendar, lookup, roomNameOf, statusOf } from '../src/calendar.ts';
+import { tableRowsOf } from '../src/check.ts';
 
 describe('statusOf', () => {
   it('知っている alt を結果にする', () => {
@@ -22,6 +23,17 @@ describe('roomNameOf', () => {
   it('全角の定員の表記を除く', () => {
     expect(roomNameOf('富士見地域センターレクホール（１２０名）')).toBe('富士見地域センターレクホール');
     expect(roomNameOf('仲宿地域センターレクホール')).toBe('仲宿地域センターレクホール');
+  });
+  it('括弧の無い定員の表記（「 １７０名」）も除く', () => {
+    expect(roomNameOf('仲町地域センター第１レクホール １７０名')).toBe('仲町地域センター第1レクホール');
+  });
+});
+
+describe('capacityOf', () => {
+  it('2 通りの書き方から定員を読む。書いていなければ null', () => {
+    expect(capacityOf('富士見地域センターレクホール（１２０名）')).toBe(120);
+    expect(capacityOf('仲町地域センター第１レクホール １７０名')).toBe(170);
+    expect(capacityOf('仲宿地域センターレクホール')).toBeNull();
   });
 });
 
@@ -57,6 +69,14 @@ describe('interpretCalendar', () => {
     expect(lookup(cal, room, '2026-12-31', '09:00', '12:00')).toBe('予約済み');
     expect(lookup(cal, room, '2027-01-01', '09:00', '12:00')).toBe('不明(休館日です)');
     expect(lookup(cal, room, '2026-12-31', '18:00', '21:30')).toBe('不明(altなし)');
+  });
+
+  it('tableRowsOf: 表の全部の部屋について、希望の日付・時間帯（表の範囲内）を出す。部屋名には定員を付ける', () => {
+    const wish = (date: string, start: string, end: string) => ({ date, slot: 's', start, end, facility: 'x', room: 'どこでも', sourceLine: 1 });
+    const rows = tableRowsOf(cal, [wish('2026-12-30', '09:00', '12:00'), wish('2026-12-30', '09:00', '12:00'), wish('2027-03-01', '09:00', '12:00')]);
+    expect(rows).toEqual([
+      { date: '2026-12-30', slot: 's', start: '09:00', end: '12:00', facility: '富士見地域センターレクホール(120名)', room: '富士見地域センターレクホール', sourceLine: 1, status: '空き' },
+    ]);
   });
 
   it('表に無い部屋・日付・時間帯は「不明(表に無い)」', () => {
