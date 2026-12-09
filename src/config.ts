@@ -19,8 +19,15 @@ export interface Facility {
    * 「半面」の部屋は、選ぶとカレンダーに第１・第２の 2 つの施設が出るので、2 つの room が同じ selectRoom を持つ。
    */
   selectRoom: string;
+  /** 鏡があるか。設定に書いていなければ null（分からない） */
+  mirror: boolean | null;
 }
-export interface FacilityConfig { slots: Slot[]; facilities: Facility[] }
+export interface FacilityConfig {
+  slots: Slot[];
+  /** 時刻の代わりに書ける言葉 → 区分の名前（例: 昼 → 午前・午後）。区分の名前そのものは、書かなくても使える */
+  slotWords: Record<string, string[]>;
+  facilities: Facility[];
+}
 /** 申込入力（行事名称・行事内容・ジャンル・入場者数）に入れる値。 */
 export interface ApplicationConfig {
   /** 行事名称（サイトの選択肢の表示文字。例: ダンス） */
@@ -41,6 +48,8 @@ export interface SiteConfig {
   maxRetries: number;
   /** 1 回の照会で、カレンダーに並べる部屋の数の上限。超えたら分けて照会する */
   maxRoomsPerView: number;
+  /** suggest --people で、何名までを少人数（半面で探す）とみなすか。それより多ければ全面で探す */
+  smallGroupMax: number;
   application: ApplicationConfig;
   /** book --at の待ち方 */
   at: { loginLeadMinutes: number; sessionSafeMinutes: number };
@@ -63,6 +72,22 @@ function positiveInt(v: unknown, what: string): number {
   return n;
 }
 
+function mirrorOf(v: unknown, i: number): boolean | null {
+  if (v == null) return null;
+  if (typeof v !== 'boolean') throw new Error(`設定が正しくありません: facilities[${i}].mirror は true か false で書いてください（分からなければ書かない）`);
+  return v;
+}
+
+/** 「半面」の部屋か（部屋名に第１・第２がある）。カレンダーの部屋名でも、設定の room でもよい */
+export function isHalfRoom(room: string): boolean {
+  return /第[12]/.test(norm(room));
+}
+
+/** 設定の部屋を、カレンダーの部屋名から引く */
+export function facilityOfRoom(cfg: FacilityConfig, room: string): Facility | undefined {
+  return cfg.facilities.find((f) => norm(f.room) === norm(room));
+}
+
 /** 設定の中身を確かめて形にする。テストのため、ファイルを読む処理と分けてある。 */
 export function parseFacilityConfig(raw: unknown): FacilityConfig {
   const obj = (raw ?? {}) as Record<string, unknown>;
@@ -80,8 +105,17 @@ export function parseFacilityConfig(raw: unknown): FacilityConfig {
     place: str(f.place, `facilities[${i}].place`),
     room: str(f.room, `facilities[${i}].room`),
     selectRoom: f.selectRoom == null ? str(f.room, `facilities[${i}].room`) : str(f.selectRoom, `facilities[${i}].selectRoom`),
+    mirror: mirrorOf(f.mirror, i),
   }));
-  return { slots, facilities };
+  const words = (obj.slotWords ?? {}) as Record<string, unknown>;
+  if (typeof words !== 'object' || Array.isArray(words)) throw new Error('設定が正しくありません: slotWords は「言葉: [区分の名前, …]」で書いてください');
+  const slotWords: Record<string, string[]> = {};
+  for (const [word, names] of Object.entries(words)) {
+    if (!Array.isArray(names) || !names.length) throw new Error(`設定が正しくありません: slotWords.${word} は区分の名前の一覧で書いてください`);
+    for (const n of names) if (!slots.some((s) => s.name === n)) throw new Error(`設定が正しくありません: slotWords.${word} の「${n}」は slots にありません`);
+    slotWords[word] = names.map(String);
+  }
+  return { slots, slotWords, facilities };
 }
 
 export function loadFacilityConfig(file = fromRoot('config/facilities.yaml')): FacilityConfig {
@@ -104,6 +138,7 @@ export function loadSiteConfig(file = process.env.ITA_SITE_CONFIG || fromRoot('c
     pauseMs: [pause[0], pause[1]],
     maxRetries: Number(raw.maxRetries ?? 3),
     maxRoomsPerView: positiveInt(raw.maxRoomsPerView ?? 6, 'maxRoomsPerView'),
+    smallGroupMax: positiveInt(raw.smallGroupMax ?? 15, 'smallGroupMax'),
     application: {
       purpose: str(app.purpose ?? 'ダンス', 'application.purpose'),
       content: String(app.content ?? '').trim(),

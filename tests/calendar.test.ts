@@ -72,10 +72,10 @@ describe('interpretCalendar', () => {
   });
 
   it('tableRowsOf: 表の全部の部屋について、希望の日付・時間帯（表の範囲内）を出す。部屋名には定員を付ける', () => {
-    const wish = (date: string, start: string, end: string) => ({ date, slot: 's', start, end, facility: 'x', room: 'どこでも', sourceLine: 1 });
+    const wish = (date: string, start: string, end: string) => ({ date, slot: 's', start, end, facility: 'x', room: 'どこでも', sourceLine: 1, request: '1|s', choice: 0 });
     const rows = tableRowsOf(cal, [wish('2026-12-30', '09:00', '12:00'), wish('2026-12-30', '09:00', '12:00'), wish('2027-03-01', '09:00', '12:00')]);
     expect(rows).toEqual([
-      { date: '2026-12-30', slot: 's', start: '09:00', end: '12:00', facility: '富士見地域センターレクホール(120名)', room: '富士見地域センターレクホール', sourceLine: 1, status: '空き' },
+      { date: '2026-12-30', slot: 's', start: '09:00', end: '12:00', facility: '富士見地域センターレクホール(120名)', room: '富士見地域センターレクホール', sourceLine: 1, request: '1|s', choice: 0, status: '空き', capacity: 120 },
     ]);
   });
 

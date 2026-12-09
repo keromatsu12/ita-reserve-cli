@@ -24,7 +24,7 @@ describe('groupByPlace', () => {
 });
 
 describe('groupByPlace の部屋の上限', () => {
-  const all = parseWishes('2/6(土)9:00-12:00', cfg, '2026-11-30', { allFacilities: true }).wishes;
+  const all = parseWishes('2/6(土)9:00-12:00', cfg, '2026-11-30', { suggest: true }).wishes;
   it('部屋選択の 17 部屋を 6 部屋ずつに分ける（6・6・5）。第１・第２は同じまとまりに入る', () => {
     const groups = groupByPlace(all, cfg, 6);
     expect(groups.map((g) => g.rooms.length)).toEqual([6, 6, 5]);

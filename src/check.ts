@@ -16,6 +16,8 @@ import { addDays, sleep } from './util.ts';
 export interface CheckResult extends Wish {
   /** 空き / 予約済み / 不明(alt の文字列) */
   status: string;
+  /** 定員（表の部屋名に書いてあるとき。tableRows だけ） */
+  capacity?: number | null;
 }
 
 export interface CheckOutput {
@@ -101,7 +103,10 @@ export function tableRowsOf(cal: Calendar, wishes: Wish[]): CheckResult[] {
     const cap = cal.capacities.get(room);
     const label = cap == null ? room : `${room}(${cap}名)`;
     for (const w of slots.values()) {
-      rows.push({ date: w.date, slot: w.slot, start: w.start, end: w.end, facility: label, room, sourceLine: w.sourceLine, status: lookup(cal, room, w.date, w.start, w.end) });
+      rows.push({
+        date: w.date, slot: w.slot, start: w.start, end: w.end, facility: label, room, sourceLine: w.sourceLine,
+        request: w.request, choice: 0, status: lookup(cal, room, w.date, w.start, w.end), capacity: cap ?? null,
+      });
     }
   }
   return rows;

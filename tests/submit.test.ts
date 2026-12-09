@@ -16,7 +16,7 @@ import { clockString, epochInZone, median, parseAtTime, sleepUntil } from '../sr
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 const ROOM = '富士見地域センターレクホール';
-const wish = (date: string, start: string, end: string): Wish => ({ date, slot: 's', start, end, facility: '富士見地域センターレク', room: ROOM, sourceLine: 1 });
+const wish = (date: string, start: string, end: string): Wish => ({ date, slot: 's', start, end, facility: '富士見地域センターレク', room: ROOM, sourceLine: 1, request: `${date}|${start}`, choice: 0 });
 
 // 12/1〜12/5 の 5 日、午前・午後の 2 区分
 const raw: RawCalendar = {
@@ -64,6 +64,31 @@ describe('decideSlots（どの枠を選ぶか）', () => {
     const w = [wish('2026-12-02', '09:00', '12:00'), wish('2026-12-01', '09:00', '12:00')];
     expect(skips(decideSlots(w, calendar, raw, c))).toEqual(['予約済み', '選ぶ']);
     expect(skips(decideSlots(w, calendar, raw, c))).toEqual(['申込めない枠（取り直さない）', '選ぶ']);
+  });
+
+  describe('「+」で一緒に取る枠', () => {
+    // 同じ request・同じ choice の枠が、一緒に取る枠
+    const together = (...ws: Wish[]) => ws.map((w) => ({ ...w, request: 'r1', choice: 0 }));
+
+    it('全部空いていれば、全部選ぶ', () => {
+      const ws = together(wish('2026-12-01', '09:00', '12:00'), wish('2026-12-01', '13:00', '17:00'));
+      expect(skips(decideSlots(ws, calendar, raw, carry(99)))).toEqual(['選ぶ', '選ぶ']);
+    });
+
+    it('1 つでも埋まっていれば、どれも選ばない（空いている枠も選ばない）', () => {
+      const ws = together(wish('2026-12-01', '09:00', '12:00'), wish('2026-12-02', '09:00', '12:00'));
+      expect(skips(decideSlots(ws, calendar, raw, carry(99)))).toEqual(['一緒に取る枠のほかが取れない', '予約済み']);
+    });
+
+    it('--max の残りに全部が入らなければ、どれも選ばない。ほかの希望は選ぶ', () => {
+      const ws = [...together(wish('2026-12-01', '09:00', '12:00'), wish('2026-12-01', '13:00', '17:00')), wish('2026-12-03', '09:00', '12:00')];
+      expect(skips(decideSlots(ws, calendar, raw, carry(1)))).toEqual(['--max の上限', '--max の上限', '選ぶ']);
+    });
+  });
+
+  it('この実行で選んだ枠（carry.chosen）は、別の希望でも選ばない', () => {
+    const c: Carry = { remaining: 99, unavailable: new Set(), chosen: new Set([`${ROOM}|2026-12-01|09:00-12:00`]) };
+    expect(skips(decideSlots([wish('2026-12-01', '09:00', '12:00')], calendar, raw, c))).toEqual(['別の希望で選んだ枠']);
   });
 });
 
