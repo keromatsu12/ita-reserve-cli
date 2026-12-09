@@ -1,4 +1,4 @@
-import { type FacilityConfig, type Slot, findFacility, suggestFacilities } from './config.ts';
+import { type Facility, type FacilityConfig, type Slot, findFacility, suggestFacilities } from './config.ts';
 import { WEEKDAYS, hhmm, isoDate, weekdayOf } from './util.ts';
 
 /** 1 つの日・時間帯・部屋の希望。 */
@@ -16,6 +16,13 @@ export interface Wish {
   room: string;
   /** 入力の何行目か（1 から） */
   sourceLine: number;
+  /**
+   * どの希望に入るか（行 × 時間帯の区分）。同じ request の枠は、choice の小さい順に試して、取れた 1 つだけを申込む。
+   * 例: 「@板橋第1 / 志村第2」の夜間は、板橋第1 が choice 0、志村第2 が choice 1。
+   */
+  request: string;
+  /** 第何希望か（0 が第 1 希望）。同じ request・同じ choice の枠（「+」でまとめたもの）は、全部取れるときだけ申込む */
+  choice: number;
 }
 
 export interface ParseResult {
@@ -24,14 +31,17 @@ export interface ParseResult {
   skipped: { line: number; text: string }[];
   /** 枠として読めたが、受けられない行（曜日の不一致・知らない施設・区分に合わない時間など） */
   errors: { line: number; text: string; message: string }[];
+  /** suggest で「@施設」を書かなかった行（設定の全部の部屋に広げた行）。書いた行は、その施設だけを出す */
+  openLines: number[];
 }
 
-// NFKC にしたあとの 1 行。全角の数字・コロン・＠・括弧は NFKC で半角になる。
+// NFKC にしたあとの 1 行。全角の数字・コロン・＠・括弧・／・＋は NFKC で半角になる。
 // 例: 2/11(木・祝)18:00-21:30 @仲宿地域センターレク
+//     2/20(土)夜 @板橋第1 + 板橋第2 / 志村第2   （時刻の代わりに言葉。「/」で第 2 希望、「+」で一緒に取る）
 const SEP = '[-\\u2010-\\u2015\\u2212\\u301c~\\u30fc]'; // - ‐ ‑ ‒ – — ― − 〜 ~ ー
 const LINE_RE = new RegExp(
   `^\\s*(\\d{1,2})/(\\d{1,2})\\s*\\(\\s*([${WEEKDAYS.join('')}])[^)]*\\)\\s*` +
-    `(\\d{1,2}):(\\d{2})\\s*${SEP}\\s*(\\d{1,2}):(\\d{2})\\s*(?:@\\s*(.+?))?\\s*$`,
+    `(?:(\\d{1,2}):(\\d{2})\\s*${SEP}\\s*(\\d{1,2}):(\\d{2})|([^\\s@\\d][^\\s@]*))\\s*(?:@\\s*(.+?))?\\s*$`,
 );
 
 type YearResult = { ok: true; date: string } | { ok: false; message: string };
@@ -72,16 +82,36 @@ export function splitSlots(start: string, end: string, slots: Slot[]): Slot[] | 
   return slots.slice(i, j + 1);
 }
 
+/**
+ * 時刻の代わりに書いた言葉を、区分にする。区分の名前（午前・午後・夜間）と、設定の slotWords（昼・夜 など）が使える。
+ * 「・」「、」でつなげる（例: 午後・夜間）。並びは区分の順。知らない言葉があれば null。
+ */
+export function slotsOfWord(word: string, cfg: FacilityConfig): Slot[] | null {
+  const names = new Set<string>();
+  for (const part of word.split(/[・、,]/).map((p) => p.trim()).filter(Boolean)) {
+    if (cfg.slots.some((s) => s.name === part)) names.add(part);
+    else if (cfg.slotWords[part]) for (const n of cfg.slotWords[part]) names.add(n);
+    else return null;
+  }
+  const slots = cfg.slots.filter((s) => names.has(s.name));
+  return slots.length ? slots : null;
+}
+
+/** 「@」のあとを、希望の順（「/」で区切る）× 一緒に取る部屋（「+」で区切る）に分ける。 */
+export function splitChoices(text: string): string[][] {
+  return text.split('/').map((c) => c.split('+').map((n) => n.trim()));
+}
+
 export interface ParseOptions {
   /**
-   * 提案（suggest）用。行の施設を見ずに、設定の全部の部屋に広げる。「@施設」は省いてよい。
-   * 例: 2/6(土)9:00-17:00 → 午前・午後 × 全部の部屋
+   * 提案（suggest）用。「@施設」を省いた行は、設定の全部の部屋に広げる。書いた行は、その施設（「/」「+」で並べたもの全部）だけにする。
+   * 例: 2/6(土)昼 → 午前・午後 × 全部の部屋
    */
-  allFacilities?: boolean;
+  suggest?: boolean;
 }
 
 export function parseWishes(text: string, cfg: FacilityConfig, today: string, opts: ParseOptions = {}): ParseResult {
-  const result: ParseResult = { wishes: [], skipped: [], errors: [] };
+  const result: ParseResult = { wishes: [], skipped: [], errors: [], openLines: [] };
   text.split(/\r?\n/).forEach((raw, idx) => {
     const line = idx + 1;
     // 「#」から後ろはメモ（suggest が書き出すファイルで使う）。「#」で始まる行は、申込まない候補として飛ばす（知らせない）
@@ -96,32 +126,67 @@ export function parseWishes(text: string, cfg: FacilityConfig, today: string, op
 
     const month = Number(m[1]);
     const day = Number(m[2]);
-    const start = hhmm(m[4], m[5]);
-    const end = hhmm(m[6], m[7]);
     if (month < 1 || month > 12 || day < 1 || day > 31) return fail(`日付が正しくありません: ${month}/${day}`);
-    if (Number(m[4]) > 23 || Number(m[5]) > 59 || Number(m[6]) > 23 || Number(m[7]) > 59 || minutes(start) >= minutes(end)) {
-      return fail(`時刻が正しくありません: ${start}-${end}`);
+
+    let slots: Slot[] | null;
+    if (m[8] !== undefined) {
+      slots = slotsOfWord(m[8], cfg);
+      if (!slots) {
+        const words = [...cfg.slots.map((s) => s.name), ...Object.keys(cfg.slotWords)];
+        return fail(`時間帯の言葉が分かりません: ${m[8]}（使える言葉: ${words.join('・')}。または 18:00-21:30 のように時刻で書く）`);
+      }
+    } else {
+      const start = hhmm(m[4], m[5]);
+      const end = hhmm(m[6], m[7]);
+      if (Number(m[4]) > 23 || Number(m[5]) > 59 || Number(m[6]) > 23 || Number(m[7]) > 59 || minutes(start) >= minutes(end)) {
+        return fail(`時刻が正しくありません: ${start}-${end}`);
+      }
+      slots = splitSlots(start, end, cfg.slots);
+      if (!slots) {
+        return fail(`時間帯がどの区分にも合いません: ${start}-${end}（区分: ${cfg.slots.map((s) => `${s.name} ${s.start}-${s.end}`).join('、')}）`);
+      }
     }
 
     const dated = inferDate(month, day, m[3], today);
     if (!dated.ok) return fail(dated.message);
 
-    let facilities = cfg.facilities;
-    if (!opts.allFacilities) {
-      if (!m[8]) return fail('施設がありません。「@仲宿地域センターレク」のように書いてください（suggest では省けます）');
-      const facility = findFacility(cfg, m[8]);
-      if (!facility) return fail(`施設の呼び名が config/facilities.yaml にありません: ${m[8]}（候補: ${suggestFacilities(cfg, m[8]).join('、')}）`);
-      facilities = [facility];
+    // 希望の順（choices）× 一緒に取る部屋。suggest で「@」が無ければ、全部の部屋を 1 つずつ
+    let choices: Facility[][];
+    if (m[9] === undefined) {
+      if (!opts.suggest) return fail('施設がありません。「@仲宿地域センターレク」のように書いてください（suggest では省けます）');
+      result.openLines.push(line);
+      choices = cfg.facilities.map((f) => [f]);
+    } else {
+      const names = splitChoices(m[9]);
+      if (names.some((c) => c.some((n) => !n))) return fail(`「/」「+」の前後に施設がありません: ${m[9]}`);
+      choices = [];
+      for (const c of names) {
+        const members: Facility[] = [];
+        for (const n of c) {
+          const f = findFacility(cfg, n);
+          if (!f) return fail(`施設の呼び名が config/facilities.yaml にありません: ${n}（候補: ${suggestFacilities(cfg, n).join('、')}）`);
+          if (!members.includes(f)) members.push(f);
+        }
+        // 一緒に取る部屋は、1 回の申込に入れる。カレンダーで一緒に選べるのは、部屋選択で同じ部屋（「半面」の第１・第２）だけ
+        if (!opts.suggest && new Set(members.map((f) => `${f.type}|${f.place}|${f.selectRoom}`)).size > 1) {
+          return fail(`「+」でまとめられるのは、部屋選択で同じ部屋（「半面」の第１・第２など）だけです: ${c.join(' + ')}`);
+        }
+        choices.push(members);
+      }
+      if (opts.suggest) {
+        // 提案では、並べた施設を全部照会する（順やまとめ方は使わない）
+        const all = [...new Set(choices.flat())];
+        choices = all.map((f) => [f]);
+      }
     }
 
-    const slots = splitSlots(start, end, cfg.slots);
-    if (!slots) {
-      return fail(`時間帯がどの区分にも合いません: ${start}-${end}（区分: ${cfg.slots.map((s) => `${s.name} ${s.start}-${s.end}`).join('、')}）`);
-    }
     for (const slot of slots) {
-      for (const facility of facilities) {
-        result.wishes.push({ date: dated.date, slot: slot.name, start: slot.start, end: slot.end, facility: facility.name, room: facility.room, sourceLine: line });
-      }
+      const request = `${line}|${slot.name}`;
+      choices.forEach((members, choice) => {
+        for (const facility of members) {
+          result.wishes.push({ date: dated.date, slot: slot.name, start: slot.start, end: slot.end, facility: facility.name, room: facility.room, sourceLine: line, request, choice });
+        }
+      });
     }
   });
   return result;
