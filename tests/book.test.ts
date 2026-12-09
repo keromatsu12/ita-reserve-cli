@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { planApplications } from '../src/book.ts';
+import { planApplications, requestOutcomes } from '../src/book.ts';
 import { interpretCalendar, positionOf } from '../src/calendar.ts';
 import { type ExpectedConfirm, EXTRACT_CONFIRM_JS, type RawConfirm, compareConfirm, parseYen } from '../src/confirm.ts';
 import { loadFacilityConfig, loadSiteConfig } from '../src/config.ts';
@@ -352,6 +352,35 @@ describe('planApplications（第１・第２に分かれる施設）', () => {
     expect(plans.map((p) => [p.room, p.selectRoom])).toEqual([
       ['板橋地域センター第１レクホール', '板橋地域センターレクリエーションホール半面'],
       ['板橋地域センター第２レクホール', '板橋地域センターレクリエーションホール半面'],
+    ]);
+  });
+
+  it('「+」で一緒に取る第１・第２は、1 回の申込（部屋選択の「半面」× 月）にまとめる', () => {
+    const cfg = loadFacilityConfig();
+    const r = parseWishes('2/20(土)夜 @板橋第1 + 板橋第2', cfg, '2026-12-06');
+    expect(r.errors).toEqual([]);
+    const plans = planApplications(r.wishes, cfg, '2026-12-06');
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ room: '板橋地域センター第１レクホール + 板橋地域センター第２レクホール', selectRoom: '板橋地域センターレクリエーションホール半面' });
+    expect(plans[0].wishes.map((w) => w.room)).toEqual(['板橋地域センター第１レクホール', '板橋地域センター第２レクホール']);
+  });
+});
+
+describe('requestOutcomes（希望ごとの結果）', () => {
+  const cfg = loadFacilityConfig();
+  const r = parseWishes('2/20(土)夜 @板橋第1 + 板橋第2 / 志村第2\n2/21(日)午後 @志村第2', cfg, '2026-12-06');
+  const plan = (choice: number, line = 1) => ({ type: '', place: '', room: '', selectRoom: '', start: '', wishes: r.wishes.filter((w) => w.choice === choice && w.sourceLine === line) });
+
+  it('取れた第何希望・試した数・希望の並びを出す', () => {
+    const won = new Map([[r.wishes[2].request, 1]]);
+    const results = [
+      { plan: plan(0), selected: [], skipped: [] },
+      { plan: plan(1), selected: [r.wishes[2]], skipped: [] },
+      { plan: plan(0, 2), selected: [], skipped: [] },
+    ];
+    expect(requestOutcomes(r.wishes, won, results)).toEqual([
+      { request: '1|夜間', label: '2027-02-20 夜間 18:00-21:30', sourceLine: 1, choices: ['板橋地域センター第1レク + 板橋地域センター第2レク', '志村コミュニティホール第2レク'], chosen: 1, tried: 2 },
+      { request: '2|午後', label: '2027-02-21 午後 13:00-17:00', sourceLine: 2, choices: ['志村コミュニティホール第2レク'], chosen: null, tried: 1 },
     ]);
   });
 });

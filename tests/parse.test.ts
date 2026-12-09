@@ -31,6 +31,8 @@ describe('入力の例 4 行', () => {
       facility: '仲宿地域センターレク',
       room: '仲宿地域センターレクホール',
       sourceLine: 1,
+      request: '1|夜間',
+      choice: 0,
     });
     expect(r.wishes.map((w) => [w.slot, w.room, w.sourceLine])).toEqual([
       ['夜間', '仲宿地域センターレクホール', 1],
@@ -164,5 +166,63 @@ describe('区分をまたぐ時間', () => {
     expect(splitSlots('09:00', '17:00', cfg.slots)?.map((s) => s.name)).toEqual(['午前', '午後']);
     expect(splitSlots('12:00', '17:00', cfg.slots)).toBeNull();
     expect(splitSlots('17:00', '09:00', cfg.slots)).toBeNull();
+  });
+});
+
+describe('時刻の代わりの言葉', () => {
+  const slotsOf = (line: string) => parseWishes(line, cfg, TODAY).wishes.map((w) => [w.slot, w.start, w.end]);
+
+  it.each([
+    ['夜', [['夜間', '18:00', '21:30']]],
+    ['昼', [['午前', '09:00', '12:00'], ['午後', '13:00', '17:00']]],
+    ['朝', [['午前', '09:00', '12:00']]],
+    ['終日', [['午前', '09:00', '12:00'], ['午後', '13:00', '17:00'], ['夜間', '18:00', '21:30']]],
+    ['午後', [['午後', '13:00', '17:00']]],
+    ['夜間・午後', [['午後', '13:00', '17:00'], ['夜間', '18:00', '21:30']]],
+  ])('%s', (word, expected) => {
+    expect(slotsOf(`2/6(土)${word} @仲宿地域センターレク`)).toEqual(expected);
+    expect(slotsOf(`2/6(土) ${word}@仲宿地域センターレク`)).toEqual(expected);
+  });
+
+  it('知らない言葉はエラー（使える言葉を出す）', () => {
+    const r = parseWishes('2/6(土)夕方 @仲宿地域センターレク', cfg, TODAY);
+    expect(r.wishes).toEqual([]);
+    expect(r.errors[0].message).toContain('時間帯の言葉が分かりません: 夕方');
+    expect(r.errors[0].message).toContain('夜');
+  });
+});
+
+describe('第 2 希望（/）と一緒に取る枠（+）', () => {
+  const pick = (line: string) => parseWishes(line, cfg, TODAY).wishes.map((w) => [w.facility, w.request, w.choice]);
+
+  it('「/」の左から第 1・第 2 希望。時間帯ごとに別の希望になる', () => {
+    expect(pick('2/6(土)13:00-21:30 @板橋第1 / 志村第2')).toEqual([
+      ['板橋地域センター第1レク', '1|午後', 0],
+      ['志村コミュニティホール第2レク', '1|午後', 1],
+      ['板橋地域センター第1レク', '1|夜間', 0],
+      ['志村コミュニティホール第2レク', '1|夜間', 1],
+    ]);
+  });
+
+  it('「+」でまとめた施設は、同じ第何希望になる。全角の「／」「＋」も読む', () => {
+    expect(pick('2/6(土)夜 ＠板橋第1 ＋ 板橋第2 ／ 志村第2')).toEqual([
+      ['板橋地域センター第1レク', '1|夜間', 0],
+      ['板橋地域センター第2レク', '1|夜間', 0],
+      ['志村コミュニティホール第2レク', '1|夜間', 1],
+    ]);
+  });
+
+  it('「+」でまとめられるのは、部屋選択で同じ部屋（半面の第１・第２）だけ', () => {
+    const r = parseWishes('2/6(土)夜 @板橋第1 + 志村第2', cfg, TODAY);
+    expect(r.wishes).toEqual([]);
+    expect(r.errors[0].message).toContain('「+」でまとめられるのは');
+  });
+
+  it('「/」「+」の前後が空ならエラー', () => {
+    expect(parseWishes('2/6(土)夜 @板橋第1 /', cfg, TODAY).errors[0].message).toContain('前後に施設がありません');
+  });
+
+  it('知らない施設が 1 つでもあればエラー', () => {
+    expect(parseWishes('2/6(土)夜 @板橋第1 / どこか', cfg, TODAY).errors[0].message).toContain('どこか');
   });
 });
